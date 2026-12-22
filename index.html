@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>게임 모음</title>
+<meta name="description" content="설치 없이 브라우저에서 바로 하는 게임 6가지">
+<meta property="og:title" content="게임 모음">
+<meta property="og:description" content="설치 없이 브라우저에서 바로 하는 게임 6가지">
+<meta property="og:image" content="https://hunterkmyp.github.io/img/og.jpg">
+<meta property="og:url" content="https://hunterkmyp.github.io/">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#11131a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffd23f'/%3E%3Cpath d='M12 9l12 7-12 7z' fill='%2311131a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+<style>
+:root{--ground:#11131a;--ink:#fff;--soft:#b9bfce;--go:#ffd23f;--gap:6px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ground);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:16px;padding:14px 20px}
+h1{margin:0;font:400 28px/1 "Black Han Sans","Malgun Gothic",sans-serif;letter-spacing:.01em}
+header p{margin:0;color:var(--soft);font-size:15px}
+.only{margin-left:auto;display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;cursor:pointer;white-space:nowrap}
+.only input{width:20px;height:20px;accent-color:var(--go)}
+/* 화면을 꽉 채운 여섯 장면. 가리킨 장면이 넓어진다 */
+main{flex:1;display:flex;flex-direction:column;gap:var(--gap);padding:0 var(--gap) var(--gap);min-height:560px}
+.row{flex:1 1 0;min-height:0;display:flex;gap:var(--gap);transition:flex-grow .35s}
+.game{position:relative;flex:1 1 0;min-width:0;overflow:hidden;border-radius:10px;color:inherit;text-decoration:none;isolation:isolate;transition:flex-grow .35s cubic-bezier(.2,.8,.2,1)}
+.game img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.game::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 38%,rgba(9,10,16,.86))}
+.txt{position:absolute;left:0;right:0;bottom:0;padding:20px 22px}
+.txt h2{margin:0 0 6px;font:400 clamp(26px,2.5vw,42px)/1.08 "Black Han Sans","Malgun Gothic",sans-serif;word-break:keep-all}
+.txt p{margin:0;font-size:16px;line-height:1.5;color:#e6e9f2;word-break:keep-all}
+.on{margin-top:8px;font-size:14px;color:var(--go)}
+@media (hover:hover) and (min-width:861px){
+  .row:hover,.row:focus-within{flex-grow:1.25}
+  .game:hover,.game:focus-visible{flex-grow:1.55}
+}
+.game:focus-visible{outline:4px solid var(--go);outline-offset:-4px}
+.game[hidden]{display:none}
+@media (max-width:860px){
+  header{flex-wrap:wrap;padding:14px 16px 10px;gap:4px 14px}
+  header p{order:3;width:100%}
+  main{min-height:0;padding:0 10px 14px;gap:10px;flex:none}
+  .row{display:contents}
+  .game{flex:none;aspect-ratio:16/10}
+  .txt{padding:16px}
+  .txt h2{font-size:30px}
+}
+@media (prefers-reduced-motion:reduce){.row,.game{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>게임 모음</h1>
+  <p>설치 없이 바로 합니다. 하고 싶은 게임을 누르세요.</p>
+  <label class="only"><input type="checkbox" id="only">폰으로 할 수 있는 것만</label>
+</header>
+<main id="list"></main>
+<noscript><p style="padding:20px">게임을 하려면 브라우저의 자바스크립트를 켜 주세요.</p></noscript>
+<script>
+// 게임을 더하려면 아래에 한 줄을 넣고, img/<id>.jpg (가로 1000 정도) 를 같이 올리면 된다
+const GAMES = [
+  { id: "islet", name: "꼬마 섬마을", url: "https://hunterkmyp.github.io/islet/", desc: "육각 타일을 맞대어 나만의 섬을 넓히는 퍼즐", phone: true },
+  { id: "racer3d", name: "3D 레이서", url: "https://hunterkmyp.github.io/racer3d/", desc: "실제 고갯길과 랠리, 서울 밤 도로를 달리는 레이싱", phone: true, note: "가로 화면" },
+  { id: "aether", name: "멜리스 대륙", url: "https://hunterkmyp.github.io/aether/", desc: "두 진영과 열두 종족의 판타지 모험", phone: false },
+  { id: "skyflight", name: "스카이 벨로시티", url: "https://hunterkmyp.github.io/skyflight/", desc: "행성 열 곳을 나는 전투기 미션과 경주", phone: false },
+  { id: "drone-sim", name: "FPV 드론 비행 연습", url: "https://hunterkmyp.github.io/drone-sim/", desc: "이륙부터 정밀 비행까지 단계별 조종 연습", phone: true, note: "가로 화면" },
+  { id: "fruit-pop", name: "과일 팡!", url: "https://jibong614.github.io/fruit-pop/", desc: "같은 과일을 합쳐 점점 크게 키우기", phone: true },
+];
+const list = document.getElementById("list"), only = document.getElementById("only");
+function draw() {
+  const show = GAMES.filter((g) => !only.checked || g.phone), n = show.length <= 3 ? show.length : Math.ceil(show.length / 2);
+  list.replaceChildren();
+  for (let i = 0; i < show.length; i += n) {
+    const row = document.createElement("div"); row.className = "row";
+    for (const g of show.slice(i, i + n)) {
+      const a = document.createElement("a"); a.className = "game"; a.href = g.url;
+      a.innerHTML = `<img src="img/${g.id}.jpg" alt=""><div class="txt"><h2>${g.name}</h2><p>${g.desc}</p><div class="on">${g.phone ? "폰 · PC" + (g.note ? ` (폰은 ${g.note})` : "") : "PC 전용 (키보드 · 마우스)"}</div></div>`;
+      row.append(a);
+    }
+    list.append(row);
+  }
+}
+// 폰으로 들어오면 폰에서 되는 게임을 먼저 보여 준다
+if (matchMedia("(pointer: coarse)").matches) GAMES.sort((a, b) => b.phone - a.phone);
+only.onchange = draw; draw();
+</script>
+</body>
+</html>
