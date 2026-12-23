@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>게임 모음</title>
-<meta name="description" content="설치 없이 브라우저에서 바로 하는 게임 4가지">
+<meta name="description" content="설치 없이 브라우저에서 바로 하는 게임 5가지">
 <meta property="og:title" content="게임 모음">
-<meta property="og:description" content="설치 없이 브라우저에서 바로 하는 게임 4가지">
+<meta property="og:description" content="설치 없이 브라우저에서 바로 하는 게임 5가지">
 <meta property="og:image" content="https://hunterkmyp.github.io/img/og.jpg">
 <meta property="og:url" content="https://hunterkmyp.github.io/">
 <meta property="og:type" content="website">
@@ -22,7 +22,7 @@ body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 header{display:flex;align-items:center;gap:16px;padding:14px 20px}
 h1{margin:0;font:400 28px/1 "Black Han Sans","Malgun Gothic",sans-serif;letter-spacing:.01em}
 header p{margin:0;color:var(--soft);font-size:15px}
-/* 화면을 꽉 채운 네 장면. 가리킨 장면이 넓어진다 */
+/* 화면을 꽉 채운 장면들. 가리킨 장면이 넓어진다 */
 main{flex:1;display:flex;flex-direction:column;gap:var(--gap);padding:0 var(--gap) var(--gap);min-height:560px}
 .row{flex:1 1 0;min-height:0;display:flex;gap:var(--gap);transition:flex-grow .35s}
 .game{position:relative;flex:1 1 0;min-width:0;overflow:hidden;border-radius:10px;color:inherit;text-decoration:none;isolation:isolate;transition:flex-grow .35s cubic-bezier(.2,.8,.2,1)}
@@ -63,6 +63,7 @@ const GAMES = [
   { id: "racer3d", name: "3D 레이서", url: "https://hunterkmyp.github.io/racer3d/", desc: "실제 고갯길과 랠리, 서울 밤 도로를 달리는 레이싱", phone: true, note: "가로 화면" },
   { id: "drone-sim", name: "FPV 드론 비행 연습", url: "https://hunterkmyp.github.io/drone-sim/", desc: "이륙부터 정밀 비행까지 단계별 조종 연습", phone: true, note: "가로 화면" },
   { id: "baseball", name: "야구 감독", url: "https://hunterkmyp.github.io/baseball/", desc: "구단을 맡아 한 시즌을 치르는 감독 시뮬레이션", phone: true, note: "가로 화면" },
+  { id: "bunsik", name: "뽀짝 분식왕", url: "https://hunterkmyp.github.io/bunsik/", desc: "손님이 화나기 전에 요리해 내주는 귀여운 분식집", phone: true },
 ];
 const list = document.getElementById("list");
 function draw() {
