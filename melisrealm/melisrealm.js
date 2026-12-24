@@ -1,4 +1,4 @@
-// games/melisrealm.js — 멜리스 문명 0.18.3 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
+// games/melisrealm.js — 멜리스 문명 0.18.4 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
 // 넣는 법: 이 파일을 games/ 에 두고 index.html 의 games/hub.js 아래에 <script src="games/melisrealm.js"></script> 한 줄
 (function () {
 "use strict";
@@ -363,7 +363,11 @@ function signed(n) { return (n >= 0 ? "+" : "") + fmt(n); }
 function createApp(api, opts) {
   opts = opts || {};
   const R = rules();
-  const backend = opts.backend || (typeof localStorage !== "undefined" ? localStorage : memoryBackend());
+  // 쿠키·사이트 데이터를 막은 브라우저는 localStorage 를 읽기만 해도 오류를 냄 → 메모리 저장으로 대신함
+  let deviceStore = null;
+  try { deviceStore = typeof localStorage !== "undefined" ? localStorage : null; } catch (e) { deviceStore = null; }
+  const backend = opts.backend || deviceStore || memoryBackend();
+  const volatileStore = !opts.backend && !deviceStore;
   const store = makeStore(backend);
   const now = opts.now || (() => { try { return new Date().toLocaleString("ko-KR"); } catch (e) { return ""; } });
   const random = opts.random || Math.random;
@@ -1943,6 +1947,7 @@ function createApp(api, opts) {
     openModal("menu", (box) => {
       // 5단계: 창이 길어 화면이 낮으면(예: 1280×1024) 아래 "시작" 단추가 가려지므로 위쪽 줄에도 "시작" 단추를 둠
       box.append(h("div", { class: "mr-row" }, [h("div", { class: "mr-h", style: "margin:0", text: "멜리스 문명" }), h("span", { class: "mr-small", text: "종족을 고르고 시작을 누르세요" }), h("span", { style: "flex:1" }), btn("시작", guard("새 게임", () => newGame(pick)), { pri: true, title: "아래 설정으로 새 게임 시작 (Enter)" }), G() ? btn("닫기", closeModal, { key: "Esc" }) : null]));
+      if (volatileStore) box.append(h("div", { class: "mr-small", text: "브라우저가 저장 공간을 막고 있어, 창을 닫으면 저장한 판이 사라집니다 (파일로 내보내기는 됩니다)." }));
       const auto = store.list().find((s) => s.slot === "auto");
       if (!G() && auto && !auto.empty && !auto.broken) {
         box.append(h("div", { class: "mr-row", style: "margin:6px 0 10px" }, [btn("이어 하기 — " + slotLine(auto), guard("이어 하기", () => { const r = store.load("auto"); loadGame(r.game, "자동 저장에서 이어 함 (턴 " + r.game.turn + ")"); }), { pri: true }), btn("다른 저장 불러오기", openSaves)]));
