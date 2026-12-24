@@ -1,4 +1,4 @@
-// games/melisrealm.js — 멜리스 문명 0.18.1 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
+// games/melisrealm.js — 멜리스 문명 0.18.2 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
 // 넣는 법: 이 파일을 games/ 에 두고 index.html 의 games/hub.js 아래에 <script src="games/melisrealm.js"></script> 한 줄
 (function () {
 "use strict";
@@ -12811,7 +12811,7 @@ function nationDescription(R, nationId) {
   const N = R.nations[nationId];
   const out = { ability: { name: N.ability ? N.ability.name : "", lines: [] }, unique: null };
   for (const e of (N.ability && N.ability.effects) || []) { const t = effectText(R, e); if (t) out.ability.lines.push(t); }
-  if (N.unique) {
+  if (N.unique && N.unique.id) {
     const base = R.unitTypes[N.unique.replaces], u = R.unitTypes[N.unique.id];
     const lines = [];
     if (base && u) {
@@ -13551,6 +13551,8 @@ function eventText(game, R, ev, viewer, known) {
     case "heroUsed": {
       if (ev.civ !== viewer) return null;
       const H = R.heroTypes[ev.hero];
+      // 영웅이 특수 시설을 세우고 사라진 경우
+      if (ev.improvement) return { text: (H ? H.name : "영웅") + " " + (ev.name || "") + ": " + ((R.improvements[ev.improvement] || {}).name || "특수 시설") + "을(를) 세움", tone: "good" };
       const what = ev.hero === "scholar" ? "과학 +" + ev.science : ev.hero === "merchant" ? "금 +" + ev.gold : ev.hero === "artisan" ? cName(ev.city) + " 생산 +" + ev.production : ev.hero === "prophet" ? (ev.mode === "found" ? cName(ev.city) + "에서 종교 창시" : ev.mode === "spread" ? cName(ev.city) + "에 종교 전파" : cName(ev.city) + "에 성소") : ev.hero === "artist" ? (R.golden ? R.golden.name : "대공명") : "";
       return { text: (H ? H.name : "영웅") + " " + (ev.name || "") + ": " + (H ? H.action : "") + " — " + what, tone: "good" };
     }
