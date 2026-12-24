@@ -1,4 +1,4 @@
-// games/melisrealm.js — 멜리스 문명 0.18.2 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
+// games/melisrealm.js — 멜리스 문명 0.18.3 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
 // 넣는 법: 이 파일을 games/ 에 두고 index.html 의 games/hub.js 아래에 <script src="games/melisrealm.js"></script> 한 줄
 (function () {
 "use strict";
@@ -1905,6 +1905,7 @@ function createApp(api, opts) {
           if (G()) autosave();
           const r = store.load(s.slot);
           loadGame(r.game, s.name + " 불러옴 (턴 " + r.game.turn + ")");
+          if (!s.slot.startsWith("auto")) autosave(); // 불러온 판이 "이어 하기"에 남게
         }), { disabled: s.empty || s.broken }));
         tbl.append(h("tr", {}, [h("td", {}, [h("b", { text: s.name })]), h("td", { class: "mr-small", text: slotLine(s) }), h("td", {}, cells)]));
       }
@@ -1927,6 +1928,7 @@ function createApp(api, opts) {
               try { r = store.importText(t); } catch (e) { toast(e.message, "bad"); return; }
               if (G()) autosave();
               loadGame(r.game, "파일에서 불러옴 (턴 " + r.game.turn + ")");
+              autosave(); // 불러온 판이 "이어 하기"에 남게
             }));
           };
           inp.click();
@@ -2987,8 +2989,14 @@ function migrate(g) {
 }
 
 function deserialize(str) {
-  const g = migrate(JSON.parse(str));
-  if (!g || g.version !== SAVE_VERSION) throw new Error("이 저장 파일은 다른 판(version " + (g && g.version) + ")이라 불러올 수 없음");
+  const raw = JSON.parse(str);
+  if (!raw || typeof raw.version !== "number") throw new Error("저장 파일이 손상되어 불러올 수 없음");
+  if (raw.version > SAVE_VERSION) throw new Error("이 저장 파일은 더 새로운 판(version " + raw.version + ")이라 불러올 수 없음");
+  // 뼈대(지도·종족·유닛·도시·난수)가 빠진 파일은 불러오기 전에 거름 (불러오다 멈추면 지금 판이 망가짐)
+  const obj = (v) => !!v && typeof v === "object";
+  if (!obj(raw.map) || !Array.isArray(raw.civs) || !raw.civs.length || !obj(raw.units) || !obj(raw.cities) || raw.rng === undefined || typeof raw.turn !== "number") throw new Error("저장 파일이 손상되어 불러올 수 없음");
+  const g = migrate(raw);
+  if (!g || g.version !== SAVE_VERSION) throw new Error("이 저장 파일은 다른 판(version " + raw.version + ")이라 불러올 수 없음");
   return g;
 }
 
