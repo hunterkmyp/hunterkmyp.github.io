@@ -1,4 +1,4 @@
-// games/melisrealm.js — 멜리스 문명 0.18.0 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
+// games/melisrealm.js — 멜리스 문명 0.18.1 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
 // 넣는 법: 이 파일을 games/ 에 두고 index.html 의 games/hub.js 아래에 <script src="games/melisrealm.js"></script> 한 줄
 (function () {
 "use strict";
@@ -178,6 +178,18 @@ const CSS = `
 .mr-narrow .mr-next{left:8px;max-width:none}
 .mr-narrow .mr-box{padding:10px 10px;width:98%;max-height:97%}
 .mr-table th{white-space:nowrap}
+.mr-boom{position:absolute;inset:0;z-index:20;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fff 0,#ffd27a 25%,#e2572a 55%,transparent 80%);opacity:0;animation:mr-boom 1.1s ease-out}
+@keyframes mr-boom{0%{opacity:0}12%{opacity:.95}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.mr-boom{animation:none;display:none}}
+.mr-hscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.mr-hscroll td{white-space:nowrap}
+.mr-vic td:first-child{white-space:nowrap}
+.mr-narrow .mr-spy,.mr-narrow .mr-spy tbody,.mr-narrow .mr-spy tr,.mr-narrow .mr-spy td,.mr-narrow .mr-vic,.mr-narrow .mr-vic tbody,.mr-narrow .mr-vic tr,.mr-narrow .mr-vic td{display:block}
+.mr-narrow .mr-spy tr:first-child{display:none}
+.mr-narrow .mr-spy tr{border-bottom:1px solid #5a5370;padding:6px 0}
+.mr-narrow .mr-spy td,.mr-narrow .mr-vic td{border-bottom:0;padding:2px 0}
+.mr-narrow .mr-spy select{width:100%;min-height:36px}
+.mr-narrow .mr-vic tr{border-bottom:1px solid #2f2a3d;padding:6px 0}
 .mr-narrow .mr-prod tr{display:flex;flex-wrap:wrap;align-items:center;border-bottom:1px solid #2f2a3d;padding:4px 0}
 .mr-narrow .mr-prod td{border:0;padding:2px 5px}
 .mr-narrow .mr-prod td:nth-child(1){flex:1 0 auto}
@@ -454,6 +466,13 @@ function createApp(api, opts) {
     for (const t of me.techs) era = Math.max(era, core.techEra(R, t));
     sound.setMood(ERA_SONG[era] || "dawn");
   }
+  // 운석낙하: 화면 전체가 잠깐 번쩍임
+  function boom() {
+    const d = h("div", { class: "mr-boom", "aria-hidden": "true" });
+    root.append(d);
+    setTimeout(() => d.remove(), 1200);
+  }
+
   function pushEvents(events, known) {
     const cues = [];
     for (const ev of events) A.evBuf.push(ev);
@@ -463,6 +482,7 @@ function createApp(api, opts) {
       const fx = t || ev.type === "buildStarted" ? EVENT_SFX[ev.type] : null;
       if (fx) cues.push(fx);
       else if (t && ev.type === "combat") cues.push([ev.ranged ? "shot" : "sword", 5]);
+      if (t && ev.type === "meteorStruck") boom();
     }
     // 한꺼번에 많이 일어나면 중요한 것 셋만 차례로
     const seen = new Set();
@@ -1309,7 +1329,7 @@ function createApp(api, opts) {
     box.append(h("div", { class: "mr-row" }, [artIcon("i_spy", 24), h("div", { class: "mr-h", style: "margin:0" }, ["첩보 ", h("span", { class: "mr-small", text: "첩자 " + ss.spies.length + "/" + ss.max + " · 지금 " + ss.eraName })]), h("span", { style: "flex:1" }), btn("닫기", closeModal, { key: "Esc" })]));
     box.append(h("div", { class: "mr-small", style: "margin-bottom:6px", text: "내 도시에 두면 방첩, 다른 종족 도시에 두면 기술 훔치기(수도에는 외교관도 가능), 도시국가에 두면 " + ss.electionEvery + "턴마다 선거 조작. 도시로 가는 데 " + ss.moveTurns + "턴 걸리고, 보내면 쌓던 진행은 처음부터." }));
     if (!ss.spies.length) { box.append(h("div", { class: "mr-warn", text: "아직 첩자가 없음 — " + ss.howToGet })); return; }
-    const tbl = h("table", { class: "mr-table" });
+    const tbl = h("table", { class: "mr-table mr-spy" });
     tbl.append(h("tr", {}, ["첩자", "상태", "있는 곳", "할 일·진행", "보낼 도시", ""].map((t) => h("th", { class: "mr-small", text: t }))));
     for (const s of ss.spies) {
       const sel = h("select", { style: "font:inherit;background:#2a2635;color:#f4eefb;border:1px solid #5a5370;border-radius:4px;padding:1px 4px", disabled: s.state === "dead" || null });
@@ -1600,7 +1620,7 @@ function createApp(api, opts) {
       ["외교", "'" + vs.hallName + "'이 지어지면 의장 투표가 열림. 표의 과반을 얻으면 승리 (종족 1표씩, 동맹 도시국가는 동맹 나라에 1표, 회의장 주인 +1표)"],
       ["점수", vs.turnLimit + "턴이 끝나면 점수 1위"],
     ];
-    const lt = h("table", { class: "mr-table" });
+    const lt = h("table", { class: "mr-table mr-vic" });
     // 10단계 그림: 칸이 있으면 조건 옆에 그림 (승리 화면·프로젝트·회의장)
     const icons = { "정복": ["win_conquest"], "과학": ["win_science", "clock_retune"], "문화": ["win_culture", "memory_sanctuary"], "외교": ["win_diplomatic", vs.hallId] };
     for (const [a, b] of lines) lt.append(h("tr", {}, [h("td", {}, [h("b", { text: a })]), h("td", {}, (icons[a] || []).map((id) => artIcon(id, 56))), h("td", { class: "mr-small", text: b })]));
@@ -1614,7 +1634,7 @@ function createApp(api, opts) {
       h("td", { text: r.techs + (r.lastTech ? " ✓" : "") }), h("td", { text: r.parts + "/" + r.partsNeed }),
       h("td", { text: r.branches + "/" + r.branchNeed }), h("td", { text: String(r.allies) }), h("td", { text: r.ideology }),
     ]));
-    box.append(tbl);
+    box.append(h("div", { class: "mr-hscroll" }, [tbl]));
     const cg = vs.congress;
     box.append(h("div", { class: "mr-sub", text: "의장 투표" }));
     if (!cg) { box.append(h("div", { class: "mr-small", text: "아직 '" + vs.hallName + "'을 아무도 짓지 않았음" })); return; }
@@ -1871,7 +1891,7 @@ function createApp(api, opts) {
   function openSaves() {
     openModal("saves", (box) => {
       box.append(h("div", { class: "mr-row" }, [h("div", { class: "mr-h", style: "margin:0", text: "저장·불러오기" }), h("span", { style: "flex:1" }), btn("닫기", closeModal, { key: "Esc" })]));
-      box.append(h("div", { class: "mr-small", text: "이 PC 안(앱 저장소)에 저장합니다. 턴이 바뀔 때마다 자동 저장되고, 한 턴 전 자동 저장도 남습니다." }));
+      box.append(h("div", { class: "mr-small", text: "이 기기 안(앱·브라우저 저장소)에 저장합니다. 턴이 바뀔 때마다 자동 저장되고, 한 턴 전 자동 저장도 남습니다." }));
       const tbl = h("table", { class: "mr-table", style: "margin-top:6px" });
       for (const s of store.list()) {
         const cells = [];
@@ -15499,6 +15519,7 @@ function createSound(o) {
 // 사건 → 효과음 (중요한 순서). 내게 알림이 뜨는 사건만 부름
 const EVENT_SFX = {
   wonderBuilt: ["wonder", 9], warDeclared: ["war", 10], cityCaptured: ["war", 9], civEliminated: ["war", 8], cityDestroyed: ["lost", 8],
+  meteorStruck: ["war", 11], meteorReady: ["wonder", 7], coup: ["warn", 7],
   cityFounded: ["city", 8], religionFounded: ["faith", 8], goldenAgeStarted: ["wonder", 8], projectBuilt: ["wonder", 8], heroBorn: ["culture", 7],
   peaceMade: ["peace", 8], allianceFormed: ["peace", 8], allianceProposed: ["meet", 6], peaceProposed: ["meet", 6], tradeProposed: ["meet", 5], csMet: ["meet", 5], csAlly: ["peace", 6], allyRequest: ["meet", 6],
   techLearned: ["tech", 7], techStolen: ["warn", 6], policyAdopted: ["culture", 6], branchFinished: ["culture", 7], ideologyChosen: ["culture", 7], tenetAdopted: ["culture", 6], pantheonChosen: ["faith", 6], religionSpread: ["faith", 3], cityConverted: ["faith", 3],
