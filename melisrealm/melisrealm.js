@@ -1,4 +1,4 @@
-// games/melisrealm.js — 멜리스 문명 0.19.1 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
+// games/melisrealm.js — 멜리스 문명 0.19.2 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
 // 넣는 법: 이 파일을 games/ 에 두고 index.html 의 games/hub.js 아래에 <script src="games/melisrealm.js"></script> 한 줄
 (function () {
 "use strict";
@@ -290,7 +290,7 @@ const CSS = `
 .mr-guide{display:flex;gap:12px;align-items:center;margin:10px 0;line-height:1.5}
 .mr-guide .mr-ico{width:3.6em!important;height:3.6em!important;margin:0}
 .mr-touch .mr-acts .mr-btn{padding:7px 9px}
-.mr-narrow .mr-new{grid-template-columns:1fr}
+.mr-narrow .mr-new{grid-template-columns:minmax(0,1fr)}
 .mr-narrow .mr-log{display:none}.mr-narrow.mr-logon .mr-log{display:flex}
 .mr-narrow .mr-menu .mr-btn{min-width:3.9em}
 .mr-narrow .mr-mini,.mr-narrow .mr-zoom{bottom:calc(20px + 3.8em)}
@@ -339,6 +339,25 @@ const CSS = `
 .mr-root.mr-port .mr-side{padding:7px 9px}
 .mr-root.mr-port .mr-rank table{font-size:.82em}.mr-root.mr-port .mr-rank td,.mr-root.mr-port .mr-rank th{padding:3px 3px;word-break:keep-all}.mr-root.mr-port .mr-rank td:nth-child(2){word-break:break-all}
 .mr-root.mr-menuon .mr-say,.mr-root.mr-logon .mr-say{display:none!important}
+/* 넓은 화면 + 아주 큰 글씨: 대사창을 유닛 패널 오른쪽에 둠 */
+.mr-root.mr-big:not(.mr-narrow) .mr-say{left:calc(25em + 16px);right:calc(12em + 16px);bottom:calc(5em + 16px);transform:none;width:auto;min-width:0;max-height:calc(100% - 5em - 24px);overflow:auto;align-items:flex-start}
+.mr-root.mr-big:not(.mr-narrow) .mr-menu{z-index:5}
+.mr-root.mr-big .mr-box .mr-spy{font-size:.86em}.mr-root.mr-big .mr-box .mr-spy select{min-width:0;max-width:9em}.mr-root.mr-big .mr-box .mr-spy td{padding-left:3px;padding-right:3px}
+/* 관전 막대: 좁으면 줄을 바꾸고 글자가 세로로 꺾이지 않음 */
+.mr-root.mr-port .mr-next .mr-chip{max-width:100%;min-width:0;white-space:nowrap}.mr-root.mr-port .mr-next select{min-width:0;max-width:min(10em,44vw);text-overflow:ellipsis}
+.mr-root.mr-port .mr-next .mr-btn.pri,.mr-root.mr-land .mr-next .mr-btn.pri{min-width:8em}
+.mr-root.mr-port .mr-next .mr-chip,.mr-root.mr-land .mr-next .mr-chip{background:rgba(29,26,38,.95)}
+/* 큰 글씨에서도 창이 옆으로 넘치지 않음 */
+.mr-root.mr-port .mr-nhead{flex-wrap:wrap}.mr-root.mr-port .mr-nhead>*{min-width:0}.mr-root.mr-port .mr-nhead .mr-face{width:5em!important;height:5em!important}
+.mr-root.mr-port .mr-box .mr-table{font-size:.85em}
+.mr-root.mr-port .mr-pol{grid-template-columns:repeat(auto-fill,minmax(min(16em,100%),1fr))}
+.mr-root.mr-port .mr-new>*{min-width:0;overflow-wrap:anywhere}
+.mr-root.mr-port .mr-cards{grid-template-columns:repeat(auto-fill,minmax(min(15em,100%),1fr))}
+.mr-root.mr-port .mr-new .mr-cards{grid-template-columns:repeat(auto-fill,minmax(min(4.6em,45%),1fr))}
+.mr-root.mr-port .mr-box .mr-pcol,.mr-root.mr-port .mr-box .mr-card{min-width:0;overflow-wrap:anywhere}
+.mr-root.mr-port .mr-box .mr-table td,.mr-root.mr-port .mr-box .mr-table th{word-break:keep-all;overflow-wrap:anywhere;padding-left:2px;padding-right:2px}
+/* 대사창은 아래 단추 줄을 덮지 않음 (큰 글씨·낮은 화면) */
+.mr-root.mr-port .mr-say,.mr-root.mr-land .mr-say{max-height:calc(100% - 4.8em - 30px);overflow:auto;align-items:flex-start}
 .mr-root.mr-land .mr-acts .mr-btn{gap:3px;padding-left:3px;padding-right:3px;font-size:.88em}
 .mr-root.mr-land .mr-acts .mr-btn .mr-ico{width:1.4em!important;height:1.4em!important;flex:0 0 auto}
 .mr-root.mr-port .mr-acts .mr-btn .mr-ico{width:1.5em!important;height:1.5em!important;flex:0 0 auto}
@@ -355,7 +374,7 @@ const CSS = `
 .mr-root.mr-land .mr-top .mr-mbar{display:none}
 .mr-root.mr-land .mr-menubtn{left:auto;right:6px;bottom:6px}
 .mr-root.mr-land.mr-menuon .mr-menu{grid-template-columns:repeat(7,1fr);bottom:calc(3.9em + 12px);max-height:calc(100% - 3.9em - 18px)}
-.mr-root.mr-land .mr-next{left:auto;right:calc(4.3em + 12px);bottom:6px;max-width:calc(100% - 22em);flex-wrap:wrap}
+.mr-root.mr-land .mr-next{left:auto;right:calc(4.3em + 12px);bottom:6px;max-width:calc(100% - min(16.5em,40%) - 4.3em - 24px);flex-wrap:wrap}
 .mr-root.mr-land .mr-side{left:6px;top:auto;bottom:6px;width:16.5em;max-width:40%;max-height:calc(100% - 12px);padding:7px 8px}
 .mr-root.mr-land .mr-acts .mr-btn{padding:4px 6px;font-size:.92em}
 .mr-root.mr-land .mr-say{left:calc(min(16.5em,40%) + 12px);right:6px;top:6px;bottom:auto}
@@ -485,10 +504,13 @@ function createApp(api, opts) {
   function applyScale() {
     const base = A.W >= 2200 ? 19 : A.W >= 1700 ? 17 : A.W >= 1100 ? 15 : 14;
     root.style.fontSize = (base * A.fontScale).toFixed(1) + "px";
-    root.classList.toggle("mr-narrow", A.W < 820 || A.H < 520);
-    root.classList.toggle("mr-short", A.H < 520);
+    // 높이는 화면 전체(root)로 판단: 지도 칸 높이는 배치에 따라 달라져 화면이 계속 흔들릴 수 있음
+    const low = root.clientHeight ? root.clientHeight < 580 : A.H < 520;
+    root.classList.toggle("mr-narrow", A.W < 820 || low);
+    root.classList.toggle("mr-short", low);
+    root.classList.toggle("mr-big", A.fontScale > 1.2);
     // 0.19.0: 폰 세로·가로 배치 (지도 칸 크기로 판단)
-    const land = A.W > A.H && A.W >= 440 && A.W < 1200 && A.H < 520;
+    const land = A.W > (root.clientHeight || A.H) && A.W >= 440 && A.W < 1200 && low;
     root.classList.toggle("mr-port", !land && A.W < 600);
     root.classList.toggle("mr-land", land);
     if (!root.classList.contains("mr-port") && !root.classList.contains("mr-land")) root.classList.remove("mr-menuon");
@@ -1946,7 +1968,7 @@ function createApp(api, opts) {
     A.viewer = game.civs.findIndex((c) => c.human);
     if (A.viewer < 0) A.viewer = 0;
     A.skipped = new Set(); A.mode = null; A.log = []; A.sel = { unit: null, city: null, tile: -1 };
-    A.say = []; A.evBuf = []; A.talks = {}; A.memo = voice.newMemo();
+    A.say = []; A.evBuf = []; A.talks = {}; A.memo = voice.newMemo(); renderSay(); // 이전 판의 대사창을 바로 지움
     A.memo.started = game.turn > 1;
     A.cam.s = A.W >= 2200 ? 52 : A.W >= 1700 ? 44 : A.W >= 1100 ? 38 : 30; // 0.13.0: 큰 화면에서는 처음부터 지도를 크게
     if (game.turn > 1) { A.memo.met = game.civs[A.viewer].met.slice(); A.memo.metL = A.memo.met.slice(); }
@@ -2298,7 +2320,7 @@ function createApp(api, opts) {
   }
   function startSpectate() {
     if (!viewerOut()) return;
-    A.spectate = true;
+    A.spectate = true; A.say = []; renderSay();
     if (!G().civs[A.watch] || !G().civs[A.watch].alive) A.watch = aliveByScore()[0].idx;
     closeModalForce();
     addLog({ turn: G().turn, text: "관전 시작: " + info.nationName(G(), R, A.watch) + " 눈으로 봅니다", tone: "info" });
