@@ -1,4 +1,4 @@
-// games/melisrealm.js — 멜리스 문명 0.18.4 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
+// games/melisrealm.js — 멜리스 문명 0.19.0 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
 // 넣는 법: 이 파일을 games/ 에 두고 index.html 의 games/hub.js 아래에 <script src="games/melisrealm.js"></script> 한 줄
 (function () {
 "use strict";
@@ -312,6 +312,56 @@ const CSS = `
 .mr-narrow .mr-chead>.mr-ico{width:4.6em!important;height:4.6em!important}
 .mr-narrow .mr-chead .mr-btn{padding:5px 9px}
 .mr-narrow .mr-stats>span{padding:2px 7px 2px 3px}
+/* 0.19.0: 폰 세로(mr-port)·가로(mr-land) 전용 배치 */
+.mr-menubtn{display:none}
+.mr-root.mr-port .mr-menubtn,.mr-root.mr-land .mr-menubtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:absolute;right:auto;bottom:8px;left:8px;z-index:3;width:4.3em;height:3.9em;margin:0;padding:2px;border:1px solid #6b5a35;border-radius:12px;background:linear-gradient(#463e5f,#2a233a)}
+.mr-root .mr-menubtn b{font-size:1.35em;line-height:1}.mr-root .mr-menubtn span{font-size:.82em}
+.mr-root .mr-menubtn.dot::after{content:"";position:absolute;right:6px;top:6px;width:.7em;height:.7em;border-radius:50%;background:#ffcf4a;box-shadow:0 0 6px #ffcf4a}
+.mr-root.mr-port .mr-menu,.mr-root.mr-land .mr-menu{display:none}
+.mr-root.mr-port.mr-menuon .mr-menu,.mr-root.mr-land.mr-menuon .mr-menu{display:grid;grid-template-columns:repeat(4,1fr);top:auto;left:8px;right:8px;bottom:calc(3.9em + 16px);max-height:calc(100% - 3.9em - 24px);overflow:auto;z-index:4;padding:8px;gap:6px;background:rgba(24,19,36,.98);border:2px solid #6b5a35;border-radius:14px;box-shadow:0 6px 24px #000c;pointer-events:auto}
+.mr-root.mr-port .mr-menu .mr-btn,.mr-root.mr-land .mr-menu .mr-btn{width:100%;min-width:0;min-height:4em;justify-content:center}
+.mr-root.mr-port .mr-logbtn,.mr-root.mr-land .mr-logbtn{display:block}
+.mr-root.mr-port .mr-zoom,.mr-root.mr-land .mr-zoom{display:none!important}
+.mr-root.mr-port .mr-say,.mr-root.mr-land .mr-say{gap:8px;padding:7px 9px;transform:none;width:auto;min-width:0}
+.mr-root.mr-port .mr-say .txt,.mr-root.mr-land .mr-say .txt{font-size:.95em;line-height:1.35;max-height:4.1em;overflow:auto}
+.mr-root.mr-port .mr-say .mr-btn,.mr-root.mr-land .mr-say .mr-btn{min-height:2.2em;padding:3px 10px;margin-top:0}
+.mr-root.mr-port .mr-next .mr-btn.pri,.mr-root.mr-land .mr-next .mr-btn.pri{font-size:1.08em;padding:8px 14px;min-height:3.6em;white-space:normal}
+.mr-root.mr-port .mr-acts .mr-btn kbd,.mr-root.mr-land .mr-acts .mr-btn kbd{display:none}
+/* 세로: 위 수치는 여러 줄, 아래에 [메뉴][다음 할 일], 그 위에 고른 것 */
+.mr-root.mr-port .mr-top{flex-wrap:wrap;overflow:visible;gap:3px 4px;padding:4px 6px;font-size:.86em}
+.mr-root.mr-port .mr-top .mr-chip{padding:2px 8px 2px 5px}.mr-root.mr-port .mr-top .mr-chip.me{padding:0 9px 0 1px}
+.mr-root.mr-port .mr-top .mr-mbar{display:none}
+.mr-root.mr-port .mr-next{left:calc(4.3em + 16px);right:8px;bottom:8px;max-width:none;flex-wrap:wrap}
+.mr-root.mr-port .mr-next .mr-btn.pri{flex:1;height:auto}
+.mr-root.mr-port .mr-side{left:6px;right:6px;bottom:calc(3.9em + 16px);width:auto;max-width:none;max-height:40%}
+.mr-root.mr-port .mr-acts{grid-template-columns:repeat(3,1fr);margin:6px 0}
+.mr-root.mr-port .mr-acts .mr-btn{justify-content:center;text-align:center;gap:3px;padding:3px 4px;min-height:2.8em;font-size:.88em;line-height:1.2}
+.mr-root.mr-port .mr-side{padding:7px 9px}
+.mr-root.mr-land .mr-acts .mr-btn{gap:3px;padding-left:3px;padding-right:3px;font-size:.88em}
+.mr-root.mr-land .mr-acts .mr-btn .mr-ico{width:1.4em!important;height:1.4em!important;flex:0 0 auto}
+.mr-root.mr-port .mr-acts .mr-btn .mr-ico{width:1.5em!important;height:1.5em!important;flex:0 0 auto}
+.mr-root.mr-port .mr-uhead{gap:8px}.mr-root.mr-port .mr-uhead .pic{width:2.9em;height:2.9em}.mr-root.mr-port .mr-uhead .pic .mr-ico{width:2.6em!important;height:2.6em!important}
+.mr-root.mr-port .mr-stats{margin-top:4px}
+.mr-root.mr-port .mr-say .mr-btn,.mr-root.mr-land .mr-say .mr-btn{min-height:2em}
+.mr-root.mr-port .mr-say{left:6px;right:6px;top:6px;bottom:auto}
+.mr-root.mr-port .mr-say .mr-face{width:3.4em!important;height:3.4em!important}
+.mr-root.mr-port .mr-mini{top:6px;right:6px;bottom:auto}
+.mr-root.mr-port .mr-log{top:6px;left:6px;right:6px;max-height:55%;z-index:7}
+/* 가로: 왼쪽 세로 칸에 고른 것, 오른쪽 아래 [다음 할 일][메뉴] */
+.mr-root.mr-land .mr-top{gap:4px;padding:3px 6px;font-size:.82em;min-height:0}
+.mr-root.mr-land .mr-top .mr-chip{padding:1px 8px 1px 5px}.mr-root.mr-land .mr-top .mr-chip.me{padding:0 9px 0 1px}
+.mr-root.mr-land .mr-top .mr-mbar{display:none}
+.mr-root.mr-land .mr-menubtn{left:auto;right:6px;bottom:6px}
+.mr-root.mr-land.mr-menuon .mr-menu{grid-template-columns:repeat(7,1fr);bottom:calc(3.9em + 12px);max-height:calc(100% - 3.9em - 18px)}
+.mr-root.mr-land .mr-next{left:auto;right:calc(4.3em + 12px);bottom:6px;max-width:calc(100% - 22em);flex-wrap:wrap}
+.mr-root.mr-land .mr-side{left:6px;top:auto;bottom:6px;width:16.5em;max-width:40%;max-height:calc(100% - 12px);padding:7px 8px}
+.mr-root.mr-land .mr-acts .mr-btn{padding:4px 6px;font-size:.92em}
+.mr-root.mr-land .mr-say{left:calc(min(16.5em,40%) + 12px);right:6px;top:6px;bottom:auto}
+.mr-root.mr-land .mr-say .txt{max-height:2.8em}
+.mr-root.mr-land .mr-log{top:6px;right:6px;left:auto;width:22em;max-height:calc(100% - 5em);z-index:7}
+.mr-root.mr-land .mr-new .mr-cards{grid-template-columns:repeat(6,1fr)}
+.mr-root.mr-land .mr-new .mr-cards .mr-face{max-width:4.6em}
+.mr-root.mr-land .mr-mini{display:none!important}
 `;
 
 function h(tag, attrs, kids) {
@@ -405,10 +455,14 @@ function createApp(api, opts) {
   const sayEl = h("div", { class: "mr-say", style: "display:none" });
   // 0.13.0: 메뉴 단추와 "다음 할 일" 단추는 지도 위에 띄움 (위 막대는 한 줄 상태만)
   const menuEl = h("div", { class: "mr-menu" });
+  // 0.19.0: 폰에서는 메뉴를 접어 두고 이 단추로 펼침
+  const menuBtn = h("button", { type: "button", class: "mr-btn mr-menubtn", title: "메뉴", style: "display:none" }, [h("b", { text: "☰" }), h("span", { text: "메뉴" })]);
+  menuBtn.addEventListener("click", () => { root.classList.toggle("mr-menuon"); });
+  menuEl.addEventListener("click", (e) => { if (e.target.closest("button")) root.classList.remove("mr-menuon"); }, true);
   const nextEl = h("div", { class: "mr-next" });
   const zoomEl = h("div", { class: "mr-zoom", style: "display:none" });
   const tipEl = h("div", { class: "mr-tip", style: "display:none" }); // 0.15.0: 칸 위에 마우스를 두면 설명
-  main.append(canvas, mini, side, logEl, menuEl, zoomEl, nextEl, tipEl, sayEl, modalEl, busyEl, toastEl);
+  main.append(canvas, mini, side, logEl, menuEl, menuBtn, zoomEl, nextEl, tipEl, sayEl, modalEl, busyEl, toastEl);
   root.append(top, main);
   api.el.appendChild(root);
   const ctx = canvas.getContext("2d");
@@ -431,6 +485,10 @@ function createApp(api, opts) {
     root.style.fontSize = (base * A.fontScale).toFixed(1) + "px";
     root.classList.toggle("mr-narrow", A.W < 820 || A.H < 520);
     root.classList.toggle("mr-short", A.H < 520);
+    // 0.19.0: 폰 세로·가로 배치 (지도 칸 크기로 판단)
+    root.classList.toggle("mr-port", A.W < 600 && A.H >= 380);
+    root.classList.toggle("mr-land", A.W >= 520 && A.W < 1000 && A.H < 520);
+    if (!root.classList.contains("mr-port") && !root.classList.contains("mr-land")) root.classList.remove("mr-menuon");
   }
   function setTouch(on) {
     if (A.touch === on) return;
@@ -658,7 +716,7 @@ function createApp(api, opts) {
   // ---------- 위쪽 막대 ----------
   function renderTop() {
     top.innerHTML = "";
-    if (!G()) { menuEl.innerHTML = ""; nextEl.innerHTML = ""; top.append(h("b", { text: "멜리스 문명" }), h("span", { class: "mr-sp" }), btn("설정", openSettings, { title: "음악·효과음 크기, 글씨 크기" })); return; }
+    if (!G()) { menuBtn.style.display = "none"; menuEl.innerHTML = ""; nextEl.innerHTML = ""; top.append(h("b", { text: "멜리스 문명" }), h("span", { class: "mr-sp" }), btn("설정", openSettings, { title: "음악·효과음 크기, 글씨 크기" })); return; }
     const s = info.civSummary(G(), R, A.viewer);
     const pend = info.pendingDecisions(G(), R, A.viewer, A.skipped);
     const chip = (title, fn, kids, cls) => h("span", { class: "mr-chip" + (fn ? " go" : "") + (cls || ""), style: fn ? "cursor:pointer" : null, title, onclick: fn }, kids);
@@ -713,6 +771,8 @@ function createApp(api, opts) {
       m("새 게임", () => openMenu(), "compass"),
       h("span", { class: "mr-logbtn" }, [m("알림", () => { root.classList.toggle("mr-logon"); }, "public_school")]),
     );
+    menuBtn.style.display = ""; // 보이고 안 보이고는 CSS(폰 배치)에서 정함
+    menuBtn.classList.toggle("dot", !!menuEl.querySelector(".dot"));
   }
   // 0.15.0: 처음 하는 사람을 위한 안내
   function openGuide() {
@@ -1044,6 +1104,12 @@ function createApp(api, opts) {
   // 첫 누름·키에서 소리 켜기 (브라우저 규칙), 단추 소리
   const wakeSound = () => sound.wake();
   for (const t of ["pointerdown", "mousedown", "touchend", "keydown", "click"]) root.addEventListener(t, wakeSound, true);
+  // 메뉴·알림이 펼쳐진 때의 지도 누름은 닫기만 함 (유닛이 따라 움직이지 않게)
+  main.addEventListener("pointerdown", (e) => {
+    if (e.target !== canvas || !(root.classList.contains("mr-menuon") || root.classList.contains("mr-logon"))) return;
+    root.classList.remove("mr-menuon", "mr-logon");
+    e.stopPropagation(); e.preventDefault();
+  }, true);
   root.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") { setTouch(true); showZoom(); } else if (e.pointerType === "mouse") setTouch(false); }, true);
   btn.onSound = () => sound.sfx("click");
   canvas.addEventListener("mouseleave", () => { A.drag = null; tipFor(-1); A.hover = -1; });
