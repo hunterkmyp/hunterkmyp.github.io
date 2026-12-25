@@ -1,4 +1,4 @@
-// games/melisrealm.js — 멜리스 문명 0.19.0 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
+// games/melisrealm.js — 멜리스 문명 0.19.1 (tools/build.js 로 src/ 를 묶은 파일, 직접 고치지 말 것)
 // 넣는 법: 이 파일을 games/ 에 두고 index.html 의 games/hub.js 아래에 <script src="games/melisrealm.js"></script> 한 줄
 (function () {
 "use strict";
@@ -337,6 +337,8 @@ const CSS = `
 .mr-root.mr-port .mr-acts{grid-template-columns:repeat(3,1fr);margin:6px 0}
 .mr-root.mr-port .mr-acts .mr-btn{justify-content:center;text-align:center;gap:3px;padding:3px 4px;min-height:2.8em;font-size:.88em;line-height:1.2}
 .mr-root.mr-port .mr-side{padding:7px 9px}
+.mr-root.mr-port .mr-rank table{font-size:.82em}.mr-root.mr-port .mr-rank td,.mr-root.mr-port .mr-rank th{padding:3px 3px;word-break:keep-all}.mr-root.mr-port .mr-rank td:nth-child(2){word-break:break-all}
+.mr-root.mr-menuon .mr-say,.mr-root.mr-logon .mr-say{display:none!important}
 .mr-root.mr-land .mr-acts .mr-btn{gap:3px;padding-left:3px;padding-right:3px;font-size:.88em}
 .mr-root.mr-land .mr-acts .mr-btn .mr-ico{width:1.4em!important;height:1.4em!important;flex:0 0 auto}
 .mr-root.mr-port .mr-acts .mr-btn .mr-ico{width:1.5em!important;height:1.5em!important;flex:0 0 auto}
@@ -486,8 +488,9 @@ function createApp(api, opts) {
     root.classList.toggle("mr-narrow", A.W < 820 || A.H < 520);
     root.classList.toggle("mr-short", A.H < 520);
     // 0.19.0: 폰 세로·가로 배치 (지도 칸 크기로 판단)
-    root.classList.toggle("mr-port", A.W < 600 && A.H >= 380);
-    root.classList.toggle("mr-land", A.W >= 520 && A.W < 1000 && A.H < 520);
+    const land = A.W > A.H && A.W >= 440 && A.W < 1200 && A.H < 520;
+    root.classList.toggle("mr-port", !land && A.W < 600);
+    root.classList.toggle("mr-land", land);
     if (!root.classList.contains("mr-port") && !root.classList.contains("mr-land")) root.classList.remove("mr-menuon");
   }
   function setTouch(on) {
@@ -1110,6 +1113,8 @@ function createApp(api, opts) {
     root.classList.remove("mr-menuon", "mr-logon");
     e.stopPropagation(); e.preventDefault();
   }, true);
+  // 폰은 처음부터 터치 배치 (첫 탭 때 단추가 밀려 빗나가지 않게)
+  try { if (window.matchMedia("(pointer: coarse)").matches) setTouch(true); } catch (e) { /* matchMedia 없는 환경 */ }
   root.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") { setTouch(true); showZoom(); } else if (e.pointerType === "mouse") setTouch(false); }, true);
   btn.onSound = () => sound.sfx("click");
   canvas.addEventListener("mouseleave", () => { A.drag = null; tipFor(-1); A.hover = -1; });
