@@ -31,6 +31,9 @@
   #name{flex:1;font:inherit;color:inherit;background:#272b4c;border:1px solid #4a5080;border-radius:8px;padding:7px 10px;-webkit-user-select:text;user-select:text}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
 <canvas id="screen" aria-label="주행 화면"></canvas>
@@ -80,5 +83,6 @@
 </div>
 <script src="firebase-config.js"></script>
 <script type="module" src="main.js"></script>
+<script src="pwa.js"></script>
 </body>
 </html>
