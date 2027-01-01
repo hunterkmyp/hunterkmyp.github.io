@@ -5,7 +5,7 @@
 const PRE = "makcall-pwa-", C = PRE + "2", ROOT = self.registration.scope, WAIT = 5000;
 const SKIP = [];   // 다루지 않는 하위 주소
 const EXT = [];     // 함께 저장할 바깥 파일 (주소에 판 번호가 있어 내용이 안 바뀌는 것만)
-const LIST = ["icon-192.png","icon-512.png","manifest.webmanifest","pwa.js","style.css","lib/three.module.min.js","font.json","audio.js","city.js","delivery.js","firebase-config.js","game.js","gfx.js","guests.js","main.js","panel.js","progress.js","ranking.js","ride.js","audio/accept.mp3","audio/bank.mp3","audio/bgm_dawn.mp3","audio/bgm_dusk.mp3","audio/bgm_night.mp3","audio/call.mp3","audio/click.mp3","audio/combo.mp3","audio/count.mp3","audio/crash.mp3","audio/deliver.mp3","audio/engine.mp3","audio/horn.mp3","audio/meta.json","audio/near.mp3","audio/pickup.mp3","audio/rain.mp3","audio/siren.mp3","audio/spill.mp3"];
+const LIST = ["icon-192.png","icon-512.png","manifest.webmanifest","pwa.js","style.css","lib/three.module.min.js","font.json","audio.js","city.js","delivery.js","firebase-config.js","game.js","gfx.js","guests.js","main.js","panel.js","progress.js","ranking.js","ride.js","share.js","audio/accept.mp3","audio/bank.mp3","audio/bgm_dawn.mp3","audio/bgm_dusk.mp3","audio/bgm_night.mp3","audio/call.mp3","audio/click.mp3","audio/combo.mp3","audio/count.mp3","audio/crash.mp3","audio/deliver.mp3","audio/engine.mp3","audio/horn.mp3","audio/meta.json","audio/near.mp3","audio/pickup.mp3","audio/rain.mp3","audio/siren.mp3","audio/spill.mp3"];
 const own = (u) => u.startsWith(ROOT) && !SKIP.some((s) => u.startsWith(ROOT + s));
 const bare = (u) => u.split(/[?#]/)[0];
 // 저장: 같은 파일의 옛 판(?v= 만 다른 것)은 지우고 하나만 둠

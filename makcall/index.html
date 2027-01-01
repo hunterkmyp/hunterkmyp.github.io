@@ -40,12 +40,16 @@
     <h2>설정</h2>
     <div>순위에 표시할 이름</div>
     <div class="row"><input id="name" type="text" maxlength="8" autocomplete="off" aria-label="순위에 표시할 이름"></div>
+    <div class="dim" id="name-note" role="status" hidden>이 이름은 쓸 수 없어 '라이더'로 나와요.</div>
     <div>조향 감도 <span class="dim" id="handling-note"></span></div>
     <div class="row"><button type="button" data-set="handling:soft">부드럽게</button><button type="button" data-set="handling:normal">보통</button><button type="button" data-set="handling:sharp">민감</button></div>
     <div>자동 가속 (시속 100km 유지)</div>
     <div class="row"><button type="button" data-set="auto:true">켜기</button><button type="button" data-set="auto:false">끄기</button></div>
     <div>화면 흔들림</div>
     <div class="row"><button type="button" data-set="shake:true">켜기</button><button type="button" data-set="shake:false">끄기</button></div>
+    <div>멀미 줄이기 <span class="dim">흔들림·기울임·번짐을 낮춤</span></div>
+    <div class="row"><button type="button" data-set="calm:auto">자동</button><button type="button" data-set="calm:true">켜기</button><button type="button" data-set="calm:false">끄기</button></div>
+    <div class="dim" id="calm-note"></div>
     <div>차량 수</div>
     <div class="row"><button type="button" data-set="traffic:0">적게</button><button type="button" data-set="traffic:1">보통</button><button type="button" data-set="traffic:2">많게</button></div>
     <div>화질 <span class="dim" id="quality-note"></span></div>

@@ -984,14 +984,14 @@ export function createGame(THREE, font, saved, renderer) {
 
   function placeCamera(dt) {
     const b = state.bike, kmh = b.v * 3.6, fast = clamp((kmh - 60) / 110, 0, 1);
-    const sh = settings.shake ? (fast * fast * 0.022 + state.shake * 0.12 + b.scrape * 0.05) : 0;
+    const still = !!settings.still, sh = settings.shake && !still ? (fast * fast * 0.022 + state.shake * 0.12 + b.scrape * 0.05) : 0;
     const jx = (Math.sin(state.t * 47) + Math.sin(state.t * 71)) * 0.5 * sh, jy = (Math.sin(state.t * 59) + Math.sin(state.t * 83)) * 0.5 * sh;
     const yaw = Math.atan(slope(b.s)) + b.psi;
     camera.position.set(centerX(b.s) + b.d + b.lean * 0.34 + jx, 1.5 - Math.abs(b.lean) * 0.16 - fast * 0.1 + jy, -b.s);
-    camera.rotation.set(-0.015 + clamp(b.accel, -16, 8) * 0.0032, -yaw * 0.96, -b.lean * 0.56);
+    camera.rotation.set(-0.015 + (still ? 0 : clamp(b.accel, -16, 8) * 0.0032), -yaw * 0.96, -b.lean * (still ? 0.2 : 0.56));
     // 속도가 오를수록 시야가 넓어진다
-    const hfov = (66 + 24 * Math.pow(fast, 1.3)) * Math.PI / 180;
-    const vfov = clamp(2 * Math.atan(Math.tan(hfov / 2) / camera.aspect) * 180 / Math.PI, 56 + 16 * fast, 82 + 14 * fast);
+    const wide = still ? 0 : fast, hfov = (66 + 24 * Math.pow(wide, 1.3)) * Math.PI / 180;
+    const vfov = clamp(2 * Math.atan(Math.tan(hfov / 2) / camera.aspect) * 180 / Math.PI, 56 + 16 * wide, 82 + 14 * wide);
     camera.fov = vfov;
     camera.setViewOffset(W, H, 0, H * 0.085, W, H); // 지평선을 조금 위로
     camera.updateMatrixWorld();
@@ -1145,6 +1145,8 @@ export function createGame(THREE, font, saved, renderer) {
       const t = delivery.time;
       hud.text((t < 0 ? '지각 ' : '남은 ') + Math.abs(Math.ceil(t)) + '초', 9, 25, t < 10 ? [255, 112, 96] : [190, 228, 255]);
     } else hud.text(z.z.name, 9, 25, [190, 228, 255]);
+    const gap = delivery.pace(); // 도전: 역대 최고 기록의 같은 시각과 견준다
+    if (gap !== null) { hud.rect(5, 54, 104, 20, [10, 10, 20], 150); hud.text('기록 ' + delivery.paceText(gap), 9, 56, gap < 0 ? [255, 130, 120] : [130, 240, 170]); }
     hud.rect(W - 109, 6, 104, 38, [10, 10, 20], 150);
     const mult = state.comboT > 0 ? state.combo : 1;
     hud.text('위험수당 x' + mult, W - 9, 7, mult > 1 ? [255, 116, 196] : [206, 206, 218], 1, 2);
@@ -1244,7 +1246,7 @@ export function createGame(THREE, font, saved, renderer) {
     for (const c of cars) if (c.mesh.visible && c.s - b.s > -3 && c.s - b.s < 80) moving.push(c.mesh);
     for (const c of city.active.values()) for (const car of c.cars) if (car.on && Math.abs(c.s - b.s) < 90) moving.unshift(car.g);
     moving.length = Math.min(moving.length, 6);
-    fx.motion(steady.matrixWorld, moving, dt, b.v, settings.blur && !delivery.inMenu());
+    fx.motion(steady.matrixWorld, moving, dt, b.v, settings.blur && !settings.still && !delivery.inMenu());
     fx.look.mirror = cockpit.visible;
     for (const m of mirrorMats) { m.uniforms.on.value = fx.post.mir ? 1 : 0; m.uniforms.a.value = fx.post.mir ? fx.post.mir.texture : null; }
     fx.render(scene, camera);

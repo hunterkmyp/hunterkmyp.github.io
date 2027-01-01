@@ -81,6 +81,17 @@ export const GOALS = [
   { id: 'tip', name: '위험수당 6,000원', need: 6000, reward: 4000, add: e => e.tip },
   { id: 'fast', name: '30초 남기고 도착 2번', need: 2, reward: 3000, add: e => +(e.left >= 30) },
 ];
+// 이번 주 목표: 월요일마다 3개가 새로 정해진다
+export const WEEKLY = [
+  { id: 'count', name: '배달 15건', need: 15, reward: 15000, add: () => 1 },
+  { id: 'star', name: '별 5개 8번', need: 8, reward: 18000, add: e => +(e.stars === 5) },
+  { id: 'near', name: '스치기 80번', need: 80, reward: 15000, add: e => e.near },
+  { id: 'safe', name: '무사고 배달 8번', need: 8, reward: 16000, add: e => +(!e.crashes && !e.violations) },
+  { id: 'bad', name: '궂은 날 배달 6번', need: 6, reward: 16000, add: e => +(e.weather !== 'clear') },
+  { id: 'short', name: '지름길 5번', need: 5, reward: 14000, add: e => e.short },
+  { id: 'stop', name: '깔끔한 정차 8번', need: 8, reward: 14000, add: e => +e.clean },
+];
+export const STREAK = [1000, 1500, 2000, 2500, 3000, 4000, 8000]; // 연속 출근 보상: 7일마다 처음부터
 // 업적: v는 쌓인 기록에서 현재 값을 꺼낸다
 export const BADGES = [
   { id: 'first', name: '첫 배달', need: 1, reward: 1000, v: p => p.stats.count },
@@ -103,13 +114,14 @@ export const BADGES = [
 const STATS = ['special', 'earned', 'short', 'bundle', 'count', 'star5', 'near', 'safe', 'snow', 'bestShift'];
 /** 날짜(기기 시간) → '20261231' 같은 열쇠 */
 export const dayKey = now => { const t = new Date(now); return t.getFullYear() * 10000 + (t.getMonth() + 1) * 100 + t.getDate(); };
-export function goalsOf(day) {
-  const left = GOALS.map((_, i) => i), out = []; let h = day >>> 0;
-  while (out.length < 3) { h = (Math.imul(h ^ (h >>> 15), 2246822519) + 3266489917) >>> 0; out.push(GOALS[left.splice(h % left.length, 1)[0]]); }
+export function goalsOf(day, list = GOALS) {
+  const left = list.map((_, i) => i), out = []; let h = day >>> 0;
+  while (out.length < 3) { h = (Math.imul(h ^ (h >>> 15), 2246822519) + 3266489917) >>> 0; out.push(list[left.splice(h % left.length, 1)[0]]); }
   return out;
 }
 
-const GUEST_IDS = GUESTS.map(g => g.id);
+/** 그 주 월요일의 날짜 열쇠 */
+export const weekKey = now => { const t = new Date(now); return dayKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() - (t.getDay() + 6) % 7, 12).getTime()); };
 const int = (v, max = 1e9) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
 
 /** 저장된 값이 없거나 망가져도 안전한 기본값으로 */
@@ -129,11 +141,14 @@ export function loadProgress(raw) {
   const badges = (Array.isArray(r.badges) ? r.badges : []).filter((id, i, a) => BADGES.some(b => b.id === id) && a.indexOf(id) === i);
   const shift = { count: int(r.shift && r.shift.count, 999), total: int(r.shift && r.shift.total) };
   const bikes = [...new Set([0, ...(Array.isArray(r.bikes) ? r.bikes : []).map(n => int(n)).filter(n => n < BIKES.length)])];
-  const guests = {}; for (const id of GUEST_IDS) guests[id] = int(r.guests && r.guests[id], 4);
+  const guests = {}; for (const g of GUESTS) guests[g.id] = int(r.guests && r.guests[g.id], g.talk.length);
+  const wk = r.week && typeof r.week === 'object' ? r.week : {}, wids = WEEKLY.map(x => x.id);
+  const week = { key: int(wk.key), got: Object.fromEntries(wids.map(id => [id, int(wk.got && wk.got[id])])), done: wids.filter(id => Array.isArray(wk.done) && wk.done.includes(id)) };
+  const streak = { day: int(r.streak && r.streak.day), count: int(r.streak && r.streak.count, 9999) };
   const best = o => Object.fromEntries(CHALLENGES.map(m => [m, int(o && o[m])])), day = r.daily && typeof r.daily === 'object' ? r.daily : {};
-  const daily = { day: int(day.day), today: best(day.today), all: best(day.all), tried: (Array.isArray(day.tried) ? day.tried : []).filter((m, i, a) => CHALLENGES.includes(m) && a.indexOf(m) === i) };
+  const daily = { day: int(day.day), today: best(day.today), all: best(day.all), logs: Object.fromEntries(CHALLENGES.map(m => [m, (day.logs && Array.isArray(day.logs[m]) ? day.logs[m] : []).filter(Array.isArray).slice(0, 60).map(x => [int(x[0], 600), int(x[1])])])), tried: (Array.isArray(day.tried) ? day.tried : []).filter((m, i, a) => CHALLENGES.includes(m) && a.indexOf(m) === i) };
   const crew = CREW.map((_, i) => int(Array.isArray(r.crew) ? r.crew[i] : 0, CREW_MAX)), sh = r.shop && typeof r.shop === 'object' ? r.shop : {}, shop = { menu: Math.max(1, int(sh.menu, MENUS.length)), branch: int(sh.branch, BRANCHES.length), till: int(sh.till) };
-  return { tutored: r.tutored === true || stats.count > 0, crew, shop, bikes, bike: bikes.includes(r.bike) ? r.bike : 0, home: int(r.home, HOMES.length - 1), rank: int(r.rank, RANKS.length - 1), guests, daily, wallet: int(r.wallet), level, owned, paint: owned.includes(r.paint) ? r.paint : 0, rep, records, stats, goals, badges, shift };
+  return { tutored: r.tutored === true || stats.count > 0, crew, shop, week, streak, bikes, bike: bikes.includes(r.bike) ? r.bike : 0, home: int(r.home, HOMES.length - 1), rank: int(r.rank, RANKS.length - 1), guests, daily, wallet: int(r.wallet), level, owned, paint: owned.includes(r.paint) ? r.paint : 0, rep, records, stats, goals, badges, shift };
 }
 
 /** 날이 바뀌면 오늘의 목표를 새로 시작 */
@@ -141,6 +156,16 @@ export function rollDay(p, now) {
   const day = dayKey(now);
   if (p.goals.day !== day) p.goals = { day, got: Object.fromEntries(GOALS.map(g => [g.id, 0])), done: [] };
   return goalsOf(day);
+}
+export function rollWeek(p, now) {
+  const key = weekKey(now);
+  if (p.week.key !== key) p.week = { key, got: Object.fromEntries(WEEKLY.map(g => [g.id, 0])), done: [] };
+  return goalsOf(key, WEEKLY);
+}
+/** 지금 이어지고 있는 연속 출근 날수(어제나 오늘 배달했을 때만) */
+export function streakNow(p, now) {
+  const t = new Date(now), y = dayKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1, 12).getTime());
+  return p.streak.day === dayKey(now) || p.streak.day === y ? p.streak.count : 0;
 }
 /** 배달 1건을 목표와 업적에 반영. 새로 이룬 것의 [이름, 상금] 목록을 돌려준다 */
 export function track(p, ev, now) {
@@ -150,6 +175,12 @@ export function track(p, ev, now) {
     p.goals.got[g.id] = Math.min(g.need, p.goals.got[g.id] + int(g.add(ev)));
     if (p.goals.got[g.id] >= g.need && !p.goals.done.includes(g.id)) { p.goals.done.push(g.id); p.wallet += g.reward; won.push([g.name, g.reward]); }
   }
+  for (const g of rollWeek(p, now)) {
+    p.week.got[g.id] = Math.min(g.need, p.week.got[g.id] + int(g.add(ev)));
+    if (p.week.got[g.id] >= g.need && !p.week.done.includes(g.id)) { p.week.done.push(g.id); p.wallet += g.reward; won.push(['주간 ' + g.name, g.reward]); }
+  }
+  const today = dayKey(now);
+  if (today > p.streak.day) { p.streak = { day: today, count: streakNow(p, now) + 1 }; const gift = STREAK[(p.streak.count - 1) % 7]; p.wallet += gift; won.push([`출근 ${p.streak.count}일째`, gift]); } // 그날 첫 배달을 마쳤을 때
   while (p.rank < RANKS.length - 1 && s.earned >= RANKS[p.rank + 1].need) { const k = RANKS[++p.rank]; p.wallet += k.reward; won.unshift(['등급 ' + k.name, k.reward]); }
   return won.concat(checkBadges(p));
 }
@@ -181,12 +212,14 @@ export function nextAim(p) {
 }
 /** 도전 날짜는 누구나 같게 한국 시간으로 정한다 */
 export const kstDay = now => { const t = new Date(now + 9 * 3600000); return t.getUTCFullYear() * 10000 + (t.getUTCMonth() + 1) * 100 + t.getUTCDate(); };
-export function rollDaily(p, now) { const day = kstDay(now); if (p.daily.day !== day) p.daily = { day, today: Object.fromEntries(CHALLENGES.map(m => [m, 0])), all: p.daily.all, tried: [] }; return p.daily; }
-export function endDaily(p, day, min, total) { // 자정을 넘겨도 시작한 날의 기록으로 남는다
+export function rollDaily(p, now) { const day = kstDay(now); if (p.daily.day !== day) p.daily = { day, today: Object.fromEntries(CHALLENGES.map(m => [m, 0])), all: p.daily.all, logs: p.daily.logs, tried: [] }; return p.daily; }
+export function endDaily(p, day, min, total, log) { // 자정을 넘겨도 시작한 날의 기록으로 남는다
   const d = p.daily, out = { today: d.day === day && total > d.today[min], all: total > d.all[min] };
-  if (out.today) d.today[min] = int(total); if (out.all) d.all[min] = int(total);
+  if (out.today) d.today[min] = int(total); if (out.all) { d.all[min] = int(total); d.logs[min] = (log || []).slice(0, 60); }
   return out;
 }
+/** 역대 최고 도전이 같은 시각(초)에 벌어 둔 돈. 남은 기록이 없으면 null */
+export function paceAt(p, min, sec) { const l = p.daily.logs[min]; if (!l || !l.length) return null; let v = 0; for (const [t, n] of l) if (t <= sec) v = n; return v; }
 export function buyUpgrade(p, key) {
   const price = priceOf(p, key);
   if (price === null || p.wallet < price) return false;

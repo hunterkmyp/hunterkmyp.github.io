@@ -1,6 +1,6 @@
 // 배달 한 바퀴: 콜 → 픽업 → (묶음이면 순서) → 주행 → 전달 → 대화 → 정산. 규칙과 메뉴 화면을 맡는다.
 import { Panel } from './panel.js';
-import { UPGRADES, PAINTS, PRICES, BIKES, HOMES, RANKS, CHALLENGES, CREW, CREW_MAX, crewPay, crewCost, MENUS, BRANCHES, TILL, shopSale, hire, growShop, emptyTill, sideIncome, loadProgress, priceOf, cut, buyUpgrade, pickPaint, pickBike, buyHome, nextAim, perks, repLevel, repBonus, addDelivery, endShift, rollDay, rollDaily, endDaily, kstDay, track, checkBadges, BADGES } from './progress.js';
+import { UPGRADES, PAINTS, PRICES, BIKES, HOMES, RANKS, CHALLENGES, CREW, CREW_MAX, crewPay, crewCost, MENUS, BRANCHES, TILL, shopSale, hire, growShop, emptyTill, sideIncome, loadProgress, priceOf, cut, buyUpgrade, pickPaint, pickBike, buyHome, nextAim, perks, repLevel, repBonus, addDelivery, endShift, rollDay, rollDaily, endDaily, rollWeek, streakNow, STREAK, paceAt, kstDay, track, checkBadges, BADGES } from './progress.js';
 import { GUESTS, LINES } from './guests.js';
 
 export const MENU_W = 222, MENU_H = 480;
@@ -154,7 +154,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
   function talk() { // 단골 이야기가 남아 있으면 가끔 그 손님이 나온다
     const j = d.job, g = GUESTS.filter(x => x.kind === j.kind && P().guests[x.id] < x.talk.length);
     if (g.length && dice() < 0.5) {
-      const x = pick(g), ep = P().guests[x.id]++, last = ep === x.talk.length - 1;
+      const x = pick(g), ep = P().guests[x.id]++, last = ep >= 3 && ep % 2 === 1; // 4편과 6편에서 선물
       d.say = { name: x.name, coat: x.coat, line: x.talk[ep], ep: `이야기 ${ep + 1}/${x.talk.length}`, gift: last ? 5000 : 0 };
       if (last) { P().wallet += 5000; }
       emit('result'); return;
@@ -183,7 +183,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
     const sum = Math.max(0, rows.reduce((a, r) => a + r[1], 0));
     const stars = clamp(5 - (d.food < 90) - (d.food < 60) - (d.food < 30) - late - (total('wrong') > 0) - cold, 1, 5);
     let record = false, loyal = 0, side = null;
-    if (d.ch) { d.ch.total += sum; d.ch.count += L.length; P().wallet += sum; }
+    if (d.ch) { d.ch.total += sum; d.ch.count += L.length; d.ch.log.push([Math.round(d.ch.min * 60 - d.ch.left), d.ch.total]); P().wallet += sum; }
     else {
       d.shift.count += L.length; d.shift.total += sum; P().shift = Object.assign({}, d.shift); // 중간에 꺼도 근무가 이어진다
       record = d.shift.total > d.best; if (record) d.best = d.shift.total;
@@ -198,7 +198,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
 
   // ---------- 오늘의 도전 ----------
   function startDay(min) {
-    d.ch = { min, day: kstDay(Date.now()), left: min * 60, total: 0, count: 0, calls: 0, sec: -1 }; const day = rollDaily(P(), Date.now()); d.tut = false;
+    d.ch = { min, day: kstDay(Date.now()), left: min * 60, total: 0, count: 0, calls: 0, sec: -1, log: [] }; const day = rollDaily(P(), Date.now()); d.tut = false;
     d.ch.first = !day.tried.includes(min); if (d.ch.first) day.tried.push(min); emit('result'); // 하루 첫 판만 온라인 순위에 올린다. 중간에 그만둬도 첫 판이다
     d.job = null; look(); emit('click'); newCalls();
   }
@@ -212,10 +212,14 @@ export function createDelivery(THREE, font, rand, emit, world) {
     d.ch = null; dice = rand; const cutOff = d.mode === 'drive' || d.mode === 'door' || d.mode === 'pickup' || d.mode === 'order';
     d.job = null; world.idle(); look();
     if (!done) { d.last = null; emit('result'); return; }
-    const best = c.count ? endDaily(P(), c.day, c.min, c.total) : { today: false, all: false };
+    const best = c.count ? endDaily(P(), c.day, c.min, c.total, c.log) : { today: false, all: false };
     d.last = Object.assign({ cutOff }, c, best); emit('deliver'); emit('result'); go('dayend');
     if (d.ranking && c.first && c.total > 0) d.ranking.submit(d.name, c.total, c.count, c.day, c.min).then(() => {}, () => { d.note = '순위 전송 실패'; d.dirty = true; });
   }
+  /** 도전 중: 역대 최고 기록의 같은 시각과 견준 차이(원). 견줄 기록이 없으면 null */
+  d.pace = () => { if (!d.ch) return null; const v = paceAt(P(), d.ch.min, d.ch.min * 60 - d.ch.left); return v === null ? null : d.ch.total - v; };
+  const paceText = n => (n > 0 ? '+' : n < 0 ? '-' : '±') + num(Math.abs(n));
+  d.paceText = paceText;
   function endOfShift() { // 근무 기록을 남긴다
     const { total, count } = d.shift;
     d.shift = { count: 0, total: 0 }; P().shift = { count: 0, total: 0 }; d.job = null;
@@ -299,7 +303,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
       menu.rect(0, 0, MENU_W, MENU_H, [8, 8, 20], 120);
       T('막콜', 111, 40, [255, 232, 90], 5, 1);
       T('LAST CALL', 111, 126, [255, 124, 192], 1, 1);
-      T(r.name, 111, 148, [160, 232, 190], 1, 1);
+      const run = streakNow(p, Date.now()); T(run > 1 ? `${r.name} · 출근 ${run}일째` : r.name, 111, 148, [160, 232, 190], 1, 1);
       if (d.shift.count) T(`근무 중 ${d.shift.count}건 ${won(d.shift.total)}`, 111, 168, [222, 232, 255], 1, 1);
       button(31, 192, 160, 40, d.shift.count ? '이어서 근무' : '출근하기', ORANGE, start);
       button(31, 240, 160, 36, '오늘의 도전', [196, 48, 92], open('daily'));
@@ -330,8 +334,9 @@ export function createDelivery(THREE, font, rand, emit, world) {
       const g = P().daily; menu.rect(8, 250, 206, 60, [34, 38, 62]);
       T('오늘 최고', 16, 260, [176, 184, 220]); T(won(g.today[c.min]), 206, 260, [255, 228, 84], 1, 2); T('역대 최고', 16, 284, [176, 184, 220]); T(won(g.all[c.min]), 206, 284, [160, 232, 190], 1, 2);
       if (d.note) T(d.note, 111, 324, [255, 130, 120], 1, 1);
-      button(31, 350, 160, 40, '다시 도전', [196, 48, 92], () => startDay(c.min));
-      button(31, 400, 160, 30, '순위 보기', [110, 70, 150], () => { emit('click'); go('board'); loadOnline(c.min); });
+      button(31, 346, 160, 38, '다시 도전', [196, 48, 92], () => startDay(c.min));
+      button(31, 394, 77, 32, '순위', [110, 70, 150], () => { emit('click'); go('board'); loadOnline(c.min); });
+      button(114, 394, 77, 32, '공유', c.count ? [34, 120, 150] : OFF, () => { if (c.count) { d.note = '결과 그림을 만들어요'; emit('click'); emit('share'); } else d.note = '마친 배달이 없어요'; d.dirty = true; });
       button(31, 438, 160, 28, '처음으로', NAVY, back);
     },
     bikes() {
@@ -409,7 +414,36 @@ export function createDelivery(THREE, font, rand, emit, world) {
         menu.rect(8, y, 206, 16, done ? [28, 66, 54] : [34, 38, 62]); T(b.name, 14, y, done ? [130, 240, 170] : [206, 212, 236]);
         T(done ? '완료' : `${v}/${b.need}`, 208, y, done ? [130, 240, 170] : [255, 228, 84], 1, 2);
       });
-      button(56, 452, 110, 24, '돌아가기', [56, 62, 100], back);
+      button(8, 452, 68, 24, '돌아가기', NAVY, back); button(80, 452, 62, 24, '이번 주', [34, 120, 150], open('week')); button(146, 452, 68, 24, '손님', [150, 110, 40], open('guests'));
+    },
+    week() {
+      const p = P(), goals = rollWeek(p, Date.now()), run = streakNow(p, Date.now()), today = p.streak.count === run && run > 0 ? (run - 1) % 7 : -1;
+      dark(); T('이번 주', 111, 10, [255, 232, 90], 2, 1); T('월요일마다 새로 시작해요', 111, 46, [176, 184, 220], 1, 1);
+      goals.forEach((g, i) => {
+        const y = 70 + i * 58, done = p.week.done.includes(g.id);
+        menu.rect(8, y, 206, 52, done ? [28, 66, 54] : [34, 38, 62]); T(g.name, 16, y + 5, done ? [130, 240, 170] : [255, 255, 255]); T(done ? '완료' : '+' + num(g.reward), 206, y + 5, done ? [130, 240, 170] : [255, 228, 84], 1, 2);
+        T(`${num(p.week.got[g.id])} / ${num(g.need)}`, 16, y + 24, [176, 184, 220]); bar(16, y + 43, 190, p.week.got[g.id] / g.need, done ? [80, 230, 150] : null);
+      });
+      T(run ? `연속 출근 ${run}일째` : '연속 출근', 111, 254, [255, 255, 255], 1, 1); T('그날 첫 배달 때 받아요', 111, 274, [176, 184, 220], 1, 1);
+      STREAK.forEach((n, i) => {
+        const x = i < 4 ? 8 + i * 52 : 8 + (i - 4) * 69.5, w = i < 4 ? 50 : 67, y = i < 4 ? 298 : 350, got = i <= today;
+        menu.rect(x, y, w, 48, got ? [28, 66, 54] : i === 6 ? [90, 66, 24] : [34, 38, 62]); T(`${i + 1}일`, x + w / 2, y + 5, got ? [130, 240, 170] : [206, 212, 236], 1, 1); T(num(n), x + w / 2, y + 26, got ? [130, 240, 170] : [255, 228, 84], 1, 1);
+      });
+      T('7일을 채우면 1일부터 다시', 111, 408, [150, 156, 190], 1, 1); button(56, 446, 110, 26, '돌아가기', NAVY, open('note'));
+    },
+    guests() { // 만난 손님의 이야기를 다시 읽는다
+      const p = P(), r = d.read || {};
+      dark(); T('단골 손님', 111, 8, [255, 232, 90], 2, 1);
+      GUESTS.forEach((g, i) => {
+        const y = 44 + i * 28, n = p.guests[g.id], on = r.id === g.id;
+        menu.rect(8, y, 206, 25, on ? [110, 80, 30] : n ? [40, 50, 76] : [30, 32, 50]); menu.rect(8, y, 4, 25, n ? g.coat : [60, 66, 96]);
+        T(n ? g.name : '아직 못 만난 손님', 16, y + 4, n ? [255, 255, 255] : [120, 126, 160]); T(n ? `${n}/${g.talk.length}` : '', 210, y + 4, n >= g.talk.length ? [130, 240, 170] : [255, 228, 84], 1, 2);
+        if (n) hot.push([8, y, 206, 25, () => { d.read = { id: g.id, ep: on ? (r.ep + 1) % n : 0 }; emit('click'); d.dirty = true; }]);
+      });
+      const g = GUESTS.find(x => x.id === r.id && p.guests[x.id]); menu.rect(8, 328, 206, 112, [30, 34, 56]);
+      if (g) { wrap(g.talk[r.ep], 190).slice(0, 4).forEach((l, i) => T(l, 16, 334 + i * 21, [240, 242, 250])); T(p.guests[g.id] > 1 ? `이야기 ${r.ep + 1} · 누르면 다음` : `이야기 ${r.ep + 1}`, 206, 420, [160, 232, 190], 1, 2); }
+      else { T('손님을 누르면', 111, 364, [176, 184, 220], 1, 1); T('들은 이야기를 다시 읽어요', 111, 384, [176, 184, 220], 1, 1); }
+      button(56, 448, 110, 26, '돌아가기', NAVY, open('note'));
     },
     garage() {
       const p = P();
@@ -557,7 +591,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
       T(`상태 ${r.food}%  온도 ${r.temp}%`, 16, y + 36, [150, 156, 190]);
       const msg = r.won.length ? [`${r.won[0][0]} +${num(r.won[0][1])}`, [130, 240, 170]] : r.loyal ? [`${r.store} 단골 ${r.loyal}단계!`, [255, 196, 50]] : r.record && d.shift.count > 1 ? ['최고 수입 갱신!', [255, 124, 192]] : null;
       if (msg) T(msg[0], 111, y + 56, msg[1], 1, 1); if (r.won.length > 1) T(`그 밖에 ${r.won.length - 1}개 달성`, 111, y + 73, [130, 240, 170], 1, 1);
-      if (d.ch) T(`도전 ${d.ch.count}건 ${won(d.ch.total)}`, 111, 366, [255, 124, 192], 1, 1); else { if (r.side && r.side.crew) T(`후배 +${num(r.side.crew)}${r.side.sale ? ` 가게 +${num(r.side.sale)}` : ''}`, 111, 344, [160, 232, 190], 1, 1); aim(364); }
+      if (d.ch) { const g = d.pace(); if (g !== null) T(`최고 기록보다 ${paceText(g)}`, 111, 346, g < 0 ? [255, 130, 120] : [130, 240, 170], 1, 1); T(`도전 ${d.ch.count}건 ${won(d.ch.total)}`, 111, 366, [255, 124, 192], 1, 1); } else { if (r.side && r.side.crew) T(`후배 +${num(r.side.crew)}${r.side.sale ? ` 가게 +${num(r.side.sale)}` : ''}`, 111, 344, [160, 232, 190], 1, 1); aim(364); }
       button(31, 396, 160, 38, '다음 콜 받기', ORANGE, newCalls);
       button(31, 442, 160, 28, d.ch ? '그만하기' : '퇴근하기', NAVY, quit);
     },
@@ -601,7 +635,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
     if (best >= 0) { d.focus = best; d.dirty = true; }
   };
   d.press = () => { d.draw(); const h = hot[d.focus]; if (h) { h[4](); return true; } return false; };
-  d.back = () => { if (['daily', 'dayend', 'note', 'crew', 'shop', 'bikes', 'garage', 'dream', 'board', 'ending'].includes(d.mode)) { back(); return true; } return false; };
+  d.back = () => { if (d.mode === 'week' || d.mode === 'guests') { open('note')(); return true; } if (['daily', 'dayend', 'note', 'crew', 'shop', 'bikes', 'garage', 'dream', 'board', 'ending'].includes(d.mode)) { back(); return true; } return false; };
   const MOVES = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
   d.key = code => {
     if (MOVES[code]) return d.move(...MOVES[code]);

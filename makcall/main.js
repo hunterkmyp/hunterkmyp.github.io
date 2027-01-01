@@ -3,7 +3,8 @@ import * as THREE from './lib/three.module.min.js';
 import { createGame } from './game.js';
 import { createAudio } from './audio.js';
 import { HANDLING } from './ride.js';
-import { createRanking, cleanName } from './ranking.js';
+import { createRanking, cleanName, rude } from './ranking.js';
+import { shareDay } from './share.js';
 import { loadProgress } from './progress.js';
 import { QUALITY, QUALITY_ORDER } from './gfx.js';
 
@@ -13,10 +14,12 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { /* 저장소가 없어도 동작 */ }
 
 // 저장값은 아는 항목만, 아는 값일 때만 받아들인다
-const CHOICES = { handling: Object.keys(HANDLING), auto: [true, false], shake: [true, false], traffic: [0, 1, 2], quality: QUALITY_ORDER, autoQ: [true, false], blur: [true, false], chunky: [true, false], music: [true, false], sfx: [true, false], fps: [true, false] };
+const CHOICES = { handling: Object.keys(HANDLING), auto: [true, false], shake: [true, false], calm: ['auto', true, false], traffic: [0, 1, 2], quality: QUALITY_ORDER, autoQ: [true, false], blur: [true, false], chunky: [true, false], music: [true, false], sfx: [true, false], fps: [true, false] };
 const touch = matchMedia('(pointer: coarse)').matches;
+const less = matchMedia('(prefers-reduced-motion: reduce)'); // 기기의 '움직임 줄이기' 설정
+let box = null; try { box = window.localStorage; } catch (e) { /* 저장소를 막은 브라우저 */ }
 function clean(raw) {
-  const r = raw && typeof raw === 'object' ? raw : {}, out = { handling: 'normal', auto: true, shake: true, traffic: 1, quality: touch ? 'low' : 'high', autoQ: true, blur: true, chunky: false, music: true, sfx: true, fps: false };
+  const r = raw && typeof raw === 'object' ? raw : {}, out = { handling: 'normal', auto: true, shake: true, calm: 'auto', traffic: 1, quality: touch ? 'low' : 'high', autoQ: true, blur: true, chunky: false, music: true, sfx: true, fps: false };
   for (const k in CHOICES) if (CHOICES[k].includes(r[k])) out[k] = r[k];
   out.name = cleanName(r.name); out.progress = loadProgress(r.progress);
   return out;
@@ -35,13 +38,13 @@ async function boot() {
   renderer.autoClear = false;
 
   const game = createGame(THREE, font, clean(saved), renderer);
-  const S = game.settings; Object.defineProperty(S, 'touch', { value: touch }); // 안내 글을 조작 방식에 맞춘다(저장하지 않음)
+  const S = game.settings; Object.defineProperty(S, 'touch', { value: touch }); Object.defineProperty(S, 'still', { get: () => (S.calm === 'auto' ? less.matches : S.calm) }); // 안내 글을 조작 방식에 맞춘다(저장하지 않음)
   const D = game.delivery;
   D.setProgress(S.progress);
   D.name = S.name;
-  D.ranking = createRanking(window.MAKCALL_FIREBASE, (url, opt) => fetch(url, opt), window.localStorage);
+  D.ranking = createRanking(window.MAKCALL_FIREBASE, (url, opt) => fetch(url, opt), box);
   const nameBox = $('name'); nameBox.value = D.name;
-  nameBox.addEventListener('input', () => { D.name = cleanName(nameBox.value); S.name = D.name; save(); });
+  nameBox.addEventListener('input', () => { D.name = cleanName(nameBox.value); S.name = D.name; $('name-note').hidden = !rude(nameBox.value); save(); });
   const audio = createAudio(S);
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 무시 */ } };
 
@@ -152,6 +155,7 @@ async function boot() {
       el.setAttribute('aria-pressed', String(S[k]) === v);
     }
     $('fps').hidden = !S.fps;
+    $('calm-note').textContent = S.calm === 'auto' ? `기기 설정을 따라 지금은 ${less.matches ? '켜짐' : '꺼짐'}` : '';
   }
   for (const el of document.querySelectorAll('[data-set]')) el.addEventListener('click', () => {
     const [k, v] = el.dataset.set.split(':');
@@ -160,7 +164,8 @@ async function boot() {
     if (k === 'quality' || k === 'chunky') { scale = 1; slow = 0; fit(); }
     audio.apply(); audio.play('click', 0.5); sync(); save();
   });
-  function open_(on) { document.activeElement?.blur?.(); $('next').hidden = D.mode !== 'free'; $('home').hidden = D.mode === 'title'; $('sheet').hidden = !on; running = !on; release(); if (on) audio.play('click', 0.5); }
+  if (less.addEventListener) less.addEventListener('change', sync);
+  function open_(on) { document.activeElement?.blur?.(); $('next').hidden = D.mode !== 'free'; $('home').hidden = D.mode === 'title'; $('sheet').hidden = !on; if (on) sync(); running = !on; release(); if (on) audio.play('click', 0.5); }
   $('gear').addEventListener('click', () => open_(true));
   $('resume').addEventListener('click', () => open_(false));
   $('next').addEventListener('click', () => { game.jumpZone(); open_(false); });
@@ -196,6 +201,16 @@ async function boot() {
   $('start').disabled = false;
   $('start').textContent = '시동 걸기';
 
+  // 달리는 동안 휴대폰 화면이 저절로 꺼지지 않게 한다. 처음 화면과 설정에서는 놓아준다
+  let lock = null, asking = false;
+  async function awake() {
+    const want = running && !document.hidden && D.mode !== 'title';
+    if (!want) { if (lock) { lock.release().catch(() => {}); lock = null; } return; }
+    if (lock || asking || !navigator.wakeLock) return;
+    asking = true; try { const l = lock = await navigator.wakeLock.request('screen'); l.addEventListener('release', () => { if (lock === l) lock = null; }); } catch (e) { asking = 'no'; setTimeout(() => { asking = false; }, 15000); return; } // 절전 모드에서는 거절된다
+    asking = false;
+  }
+
   // 게임에서 생긴 일: 소리, 진동, 저장. 메뉴를 누른 직후에도 바로 처리해 저장을 놓치지 않는다
   function handleEvents() {
     const SFX = { bank: 'bank', call: 'call', accept: 'accept', pickup: 'pickup', arrive: 'pickup', deliver: 'deliver', siren: 'siren', countdown: 'count', spill: 'spill', click: 'click' };
@@ -203,6 +218,7 @@ async function boot() {
       if (e.startsWith('near:')) { audio.play('near', 0.9, +e.slice(5) * 0.7); audio.play('combo', 0.4); }
       else if (e === 'crash') { audio.play('crash', 0.9); if (navigator.vibrate) try { navigator.vibrate(120); } catch (err) { /* 무시 */ } }
       else if (e === 'result') { S.progress = D.progress; save(); }
+      else if (e === 'share') shareDay(D.last, D.name).then(t => { if (D.mode === 'dayend') { D.note = t; D.dirty = true; } });
       else if (SFX[e]) audio.play(SFX[e], 0.7);
     }
     game.events.length = 0;
@@ -222,6 +238,7 @@ async function boot() {
     game.draw(dt);
     acc += real; frames++;
     if (acc > 0.5) {
+      awake();
       const fps = frames / acc; if (S.fps) $('fps').textContent = `${Math.round(fps)} FPS · ${QUALITY[S.quality].label} ${canvas.width}×${canvas.height}`;
       // 3초 넘게 초당 40장이 안 되면 화질을 한 단계씩 낮춘다
       slow = S.autoQ && running && !document.hidden && now > settle ? (fps < 40 ? slow + acc : Math.max(0, slow - acc)) : 0;

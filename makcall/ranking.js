@@ -5,7 +5,11 @@ export const COLLECTION = 'makcall_day';
 export const MAX_PER_CALL = 60000; // 배달 1건으로 벌 수 있는 상한. 규칙 파일의 값과 같아야 한다
 const TOKEN_KEY = 'makcall.rank.v1';
 
-export const cleanName = v => String(v || '').replace(/[^0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ _.-]/g, '').trim().slice(0, 8) || '라이더';
+// 거친 별명: 사이에 낀 숫자·기호·띄어쓰기를 빼고 살핀다. 뜻이 다른 흔한 말(새끼고양이, 시발점)은 통과
+const RUDE = [/[씨씹][발팔빨벌]/, /시[발팔빨](?!점|역)/, /[ㅅㅆ]ㅂ/, /병신|ㅂㅅ|ㅄ/, /지랄|ㅈㄹ/, /좆|좃|ㅈ같|존나|졸라/, /개(새|색|쌔)(?!벽|우)/, /새끼(?!고양|강아|손|발)/, /미친[놈년]/, /썅|쌍[놈년]/, /니[애에]미|느금마|엠창/, /창녀|걸레년|섹스|야동/, /보지(?!마)|자지(?!마)/, /한남충|김치녀|틀딱/, /f+u+c+k|sh[i1]t|b[i1]tch|n[i1]gg|cunt|asshole|porn|^sex$/i];
+export const rude = v => { const s = String(v || ''), bare = s.replace(/[^A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, ''), latin = s.replace(/[^0-9A-Za-z]/g, ''); return RUDE.some(r => r.test(bare) || r.test(latin)); };
+/** 쓸 수 없는 글자를 빼고, 거친 말이면 기본 이름으로 바꾼다(올릴 때와 보여 줄 때 모두) */
+export const cleanName = v => { const s = String(v || '').replace(/[^0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ _.-]/g, '').trim().slice(0, 8); return !s || rude(s) ? '라이더' : s; };
 
 export function createRanking(config, fetcher, store) {
   if (!config || typeof config.projectId !== 'string' || typeof config.apiKey !== 'string' || !config.projectId || !config.apiKey) return null;
