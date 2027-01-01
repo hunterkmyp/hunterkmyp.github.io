@@ -3,7 +3,32 @@ import { Panel } from './panel.js';
 import { UPGRADES, PAINTS, PRICES, BIKES, HOMES, RANKS, CHALLENGES, CREW, CREW_MAX, crewPay, crewCost, MENUS, BRANCHES, TILL, shopSale, hire, growShop, emptyTill, sideIncome, loadProgress, priceOf, cut, buyUpgrade, pickPaint, pickBike, buyHome, nextAim, perks, repLevel, repBonus, addDelivery, endShift, rollDay, rollDaily, endDaily, rollWeek, streakNow, STREAK, paceAt, kstDay, track, checkBadges, BADGES } from './progress.js';
 import { GUESTS, LINES } from './guests.js';
 
-export const MENU_W = 222, MENU_H = 480;
+export const MENU_W = 222, MENU_H = 480, WIDE_W = 452, WIDE_H = 240; // 세로 화면용 한 칸, 가로 화면용 두 칸
+// 가로 화면 배치표: 세로 화면에서 그린 위치를 [위, 아래, 옮길 x, 옮길 y]로 옮긴다. 표에 없는 높이는 그리지 않는다
+const R = 228;
+const WIDE = {
+  title: [[0, 190, 0, -32], [190, 392, R, -170], [392, 480, 0, -236]],
+  calls: [[0, 68, 0, -8], [68, 190, 0, -8], [190, 314, R, -192], [314, 440, R, -197], [440, 480, 0, -238]],
+  order: [[0, 66, 115, -10], [66, 245, 0, -12], [245, 440, R, -188]],
+  pickup: [[0, 110, 0, -10], [110, 300, 0, -60], [300, 480, R, -275]],
+  door: [[0, 30, 115, -10], [30, 52, -36, 14], [52, 140, 115, -34], [400, 426, 263, -370], [426, 445, 263, -366]],
+  talk: [[0, 250, 0, -26], [250, 480, R, -240]],
+  result: () => { const y = ((d, n) => 90 + n * (n > 8 ? 17 : n > 6 ? 19 : 22))(0, WIDE.rows); return [[0, 48, 0, -12], [48, 84, R, -46], [84, y - 4, 0, -46], [y - 4, 343, R, 42 - y], [343, 365, R, -211], [365, 392, R, -211], [392, 480, R, -206]]; },
+  rows: 0, // 정산 줄 수
+  daily: [[0, 146, 0, 0], [150, 440, 0, 0], [440, 480, 0, -240]],
+  dayend: [[0, 245, 0, -20], [245, 340, R, -242], [340, 480, R, -244]],
+  bikes: [[0, 200, 0, -6], [200, 412, R, -197], [412, 440, R, -200], [440, 480, 0, -238]],
+  dream: [[0, 214, 0, -6], [214, 440, R, -208], [440, 480, 0, -236]],
+  crew: [[0, 42, 0, -6], [42, 90, 0, -8], [90, 194, 0, -12], [194, 408, R, -186], [408, 440, 0, -230], [440, 480, 0, -237]],
+  shop: [[0, 146, 0, -4], [146, 330, R, -142], [330, 404, 0, -190], [404, 440, R, -204], [440, 480, 0, -236]],
+  ending: [[0, 300, 0, -95], [300, 480, R, -262]],
+  note: [[36, 236, 0, -36], [236, 450, R, -224], [450, 480, 0, -240]],
+  week: [[0, 42, 0, -8], [42, 66, 0, -10], [66, 250, 0, -12], [250, 404, R, -248], [404, 440, R, -246], [440, 480, R, -240]],
+  guests: [[0, 239, 0, -8], [239, 326, R, -238], [326, 445, R, -239], [445, 480, R, -242]],
+  garage: [[0, 201, 0, -8], [201, 334, R, -198], [334, 440, R, -200], [440, 480, 0, -238]],
+  board: [[0, 212, 0, -10], [212, 400, R, -204], [400, 440, R, -198], [440, 480, 0, -238]],
+  online: [[0, 192, 0, -10], [192, 440, R, -190], [440, 480, 0, -238]],
+};
 export const CRUISE_KMH = 90; // 배달 중 자동 가속 속도: 단속 제한보다 느려서 가속을 누를 때만 위험하다
 
 // fragile 흔들림에 약한 정도, cool 1초에 식는(녹는) 정도
@@ -60,10 +85,22 @@ const num = n => Math.round(n).toLocaleString('en-US'), clock = t => { t = Math.
 
 /** world: { begin(job, cams), idle(), practice(), paint(색, 오토바이) } — 3D 세계를 바꾸는 함수들 */
 export function createDelivery(THREE, font, rand, emit, world) {
-  const menu = new Panel(THREE, font, MENU_W, MENU_H);
-  let hot = [];
+  const tall = new Panel(THREE, font, MENU_W, MENU_H), broad = new Panel(THREE, font, WIDE_W, WIDE_H);
+  let hot = [], map = null, panel = tall;
+  const at = y => map.find(r => y >= r[0] && y < r[1]); // 가로 배치에서 옮길 곳
+  const menu = { // 화면 그리기 함수는 세로 기준 한 벌만 두고, 가로에서는 배치표로 옮겨 그린다
+    width: (s, k) => panel.width(s, k), clear: () => panel.clear(), flush: () => panel.flush(),
+    rect(x, y, w, h, c, a) {
+      if (!map) return panel.rect(x, y, w, h, c, a);
+      if (!x && !y && w === MENU_W && h === MENU_H) return panel.rect(0, 0, WIDE_W, WIDE_H, c, a);
+      const r = at(y); if (r) panel.rect(x + r[2], y + r[3], w, h, c, a);
+    },
+    text(s, x, y, c, k, al, sh) { const r = map ? at(y) : [0, 0, 0, 0]; if (r) panel.text(s, x + r[2], y + r[3], c, k, al, sh); },
+  };
+  const spot = (x, y, w, h, fn) => { const r = map ? at(y) : [0, 0, 0, 0]; if (r) hot.push([x + r[2], y + r[3], w, h, fn]); };
+  const free = fn => { const m = map; map = null; fn(); map = m; }; // 배치표를 거치지 않고 가로 화면 좌표로 그린다
   const d = {
-    mode: 'title', menu, dirty: true, focus: -1,
+    mode: 'title', wide: false, touch: false, dirty: true, focus: -1,
     legs: [], leg: 0, job: null, calls: [], made: 0, dry: 0, sp: null, tut: false, shift: { count: 0, total: 0 }, best: 0,
     food: 100, time: 0, ride: 0, fine: 0, crashes: 0, violations: 0, countdown: 0,
     pickup: null, door: null, result: null, cams: [], ch: null, last: null,
@@ -282,8 +319,9 @@ export function createDelivery(THREE, font, rand, emit, world) {
   function button(x, y, w, h, label, col, fn) {
     menu.rect(x, y + 3, w, h, [0, 0, 0], 120); menu.rect(x, y, w, h, col); menu.rect(x, y, w, 2, [255, 255, 255], 70);
     menu.text(label, x + w / 2, y + h / 2 - 8, [255, 255, 255], 1, 1);
-    hot.push([x, y, w, h, fn]);
+    spot(x, y, w, h, fn);
   }
+  const key = n => (d.touch ? '' : ` (${n})`);
   const T = (s, x, y, c, k, al, sh) => menu.text(s, x, y, c, k || 1, al || 0, sh);
   const dark = () => menu.rect(0, 0, MENU_W, MENU_H, [18, 20, 34], 244);
   const bar = (x, y, w, k, col) => { menu.rect(x, y, w, 5, [60, 66, 96]); menu.rect(x, y, w * clamp(k, 0, 1), 5, col || [236, 160, 60]); };
@@ -318,10 +356,12 @@ export function createDelivery(THREE, font, rand, emit, world) {
       dark(); T('오늘의 도전', 111, 10, [255, 232, 90], 2, 1);
       ['정해진 시간 동안', '가장 많이 벌어 보세요.', '모두 같은 콜을 받고', '기본 오토바이로 달려요.', '순위에는 첫 판만 올라가요.'].forEach((t, i) => T(t, 111, 50 + i * 18, [206, 212, 236], 1, 1));
       CHALLENGES.forEach((m, i) => {
-        const y = 150 + i * 94;
-        menu.rect(8, y, 206, 86, [34, 38, 62]); button(16, y + 8, 190, 32, `${m}분 도전${g.tried.includes(m) ? '' : ' (첫 판)'}`, [196, 48, 92], () => startDay(m));
-        T('오늘 최고', 16, y + 46, [176, 184, 220]); T(g.today[m] ? won(g.today[m]) : '-', 206, y + 46, [255, 228, 84], 1, 2);
-        T('역대 최고', 16, y + 64, [176, 184, 220]); T(g.all[m] ? won(g.all[m]) : '-', 206, y + 64, [160, 232, 190], 1, 2);
+        const w = d.wide, y = w ? 2 + i * 79 : 150 + i * 94, [t1, t2] = w ? [38, 55] : [46, 64];
+        const card = () => { const X = w ? 228 : 0, T = (s, x, y, c, k, al) => menu.text(s, x + X, y, c, k || 1, al || 0);
+        menu.rect(8 + X, y, 206, w ? 76 : 86, [34, 38, 62]); button(16 + X, y + (w ? 5 : 8), 190, w ? 28 : 32, `${m}분 도전${g.tried.includes(m) ? '' : ' (첫 판)'}`, [196, 48, 92], () => startDay(m));
+        T('오늘 최고', 16, y + t1, [176, 184, 220]); T(g.today[m] ? won(g.today[m]) : '-', 206, y + t1, [255, 228, 84], 1, 2);
+        T('역대 최고', 16, y + t2, [176, 184, 220]); T(g.all[m] ? won(g.all[m]) : '-', 206, y + t2, [160, 232, 190], 1, 2); };
+        if (w) free(card); else card();
       });
       button(56, 446, 110, 26, '돌아가기', NAVY, back);
     },
@@ -393,7 +433,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
     },
     ending() {
       menu.rect(0, 0, MENU_W, MENU_H, [30, 22, 34]);
-      for (let i = 0; i < 40; i++) menu.rect((i * 71) % 222, (i * 37) % 170, 1 + i % 2, 1 + i % 2, [255, 240, 200]);
+      for (let i = 0; i < 40; i++) panel.rect((i * 71) % panel.w, (i * 37) % (d.wide ? 60 : 170), 1 + i % 2, 1 + i % 2, [255, 240, 200]);
       menu.rect(30, 190, 162, 90, [120, 74, 54]); menu.rect(22, 170, 178, 28, ORANGE); T('막콜상회', 111, 176, [255, 250, 230], 1, 1);
       menu.rect(42, 210, 60, 50, [255, 224, 150]); menu.rect(120, 208, 50, 72, [70, 44, 36]); menu.rect(124, 212, 42, 40, [255, 224, 150]); menu.rect(0, 280, 222, 4, [60, 54, 70]);
       ['낡은 스쿠터 한 대로 시작해', '드디어 내 가게를 열었어요.', '오늘 밤 마지막 콜은', '우리 가게에서 나갑니다.'].forEach((t, i) => T(t, 111, 304 + i * 22, [255, 240, 214], 1, 1));
@@ -438,7 +478,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
         const y = 44 + i * 28, n = p.guests[g.id], on = r.id === g.id;
         menu.rect(8, y, 206, 25, on ? [110, 80, 30] : n ? [40, 50, 76] : [30, 32, 50]); menu.rect(8, y, 4, 25, n ? g.coat : [60, 66, 96]);
         T(n ? g.name : '아직 못 만난 손님', 16, y + 4, n ? [255, 255, 255] : [120, 126, 160]); T(n ? `${n}/${g.talk.length}` : '', 210, y + 4, n >= g.talk.length ? [130, 240, 170] : [255, 228, 84], 1, 2);
-        if (n) hot.push([8, y, 206, 25, () => { d.read = { id: g.id, ep: on ? (r.ep + 1) % n : 0 }; emit('click'); d.dirty = true; }]);
+        if (n) spot(8, y, 206, 25, () => { d.read = { id: g.id, ep: on ? (r.ep + 1) % n : 0 }; emit('click'); d.dirty = true; });
       });
       const g = GUESTS.find(x => x.id === r.id && p.guests[x.id]); menu.rect(8, 328, 206, 112, [30, 34, 56]);
       if (g) { wrap(g.talk[r.ep], 190).slice(0, 4).forEach((l, i) => T(l, 16, 334 + i * 21, [240, 242, 250])); T(p.guests[g.id] > 1 ? `이야기 ${r.ep + 1} · 누르면 다음` : `이야기 ${r.ep + 1}`, 206, 420, [160, 232, 190], 1, 2); }
@@ -463,7 +503,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
         const x = 10 + i * 52, own = p.owned.includes(i);
         menu.rect(x - 2, 358, 50, 34, p.paint === i ? [255, 232, 90] : [60, 66, 96]); menu.rect(x, 360, 46, 30, c.color);
         T(own ? c.name : (cut(p, c.price) / 1000) + '천', x + 23, 394, own ? [220, 224, 240] : [255, 228, 84], 1, 1);
-        hot.push([x - 2, 356, 50, 56, () => paint(i)]);
+        spot(x - 2, 356, 50, 56, () => paint(i));
       });
       if (d.note) T(d.note, 111, 420, [130, 240, 170], 1, 1);
       button(10, 446, 98, 26, '돌아가기', NAVY, back); button(114, 446, 98, 26, '차고', [34, 120, 150], open('bikes'));
@@ -505,7 +545,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
         if (!b) T(w.label + (w.bonus ? ' +' + w.bonus : ''), 206, y + 45, w.bonus ? [34, 90, 190] : [120, 120, 130], 1, 2, false);
         if (c.sp) T('성공: ' + c.sp.tip, 20, y + 64, [150, 40, 90], 1, 0, false); else T(a.fragile > 1.3 ? '흔들림 주의' : a.cool > 0.6 ? (a.store === '눈꽃빙수' ? '빨리 녹아요' : '빨리 식어요') : '튼튼함', 20, y + 64, a.fragile > 1.3 || a.cool > 0.6 ? [196, 40, 40] : [34, 128, 88], 1, 0, false);
         if (b) T(w.label + (w.bonus ? ' +' + w.bonus * 2 : ''), 206, y + 64, w.bonus ? [34, 90, 190] : [120, 120, 130], 1, 2, false); else if (a.fork && !c.sp) T('지름길 있음', 206, y + 64, [120, 70, 160], 1, 2, false);
-        button(20, y + 83, 182, 26, `콜 수락 (${i + 1})`, GREEN, () => accept(i));
+        button(20, y + 83, 182, 26, '콜 수락' + key(i + 1), GREEN, () => accept(i));
       });
       button(56, 446, 110, 24, d.ch ? '그만하기' : '퇴근하기', NAVY, quit);
     },
@@ -515,17 +555,18 @@ export function createDelivery(THREE, font, rand, emit, world) {
         const y = 74 + i * 176;
         menu.rect(8, y, 206, 164, [34, 38, 62]); menu.rect(8, y, 206, 44, KINDS[l.kind].color); T(`${KINDS[l.kind].name} ${KINDS[l.kind].of(l.building)}`, 111, y + 14, [255, 255, 255], 1, 1);
         T(`${l.name} ${(l.dist / 1000).toFixed(1)}km`, 16, y + 54, [222, 228, 246]); T(l.fork ? '지름길 있음' : '지름길 없음', 16, y + 74, l.fork ? [200, 160, 240] : [150, 156, 190]); T(`배달료 ${won(l.fee)}`, 16, y + 94, [255, 228, 84]);
-        button(20, y + 122, 182, 32, `여기부터 (${i + 1})`, GREEN, () => order(i));
+        button(20, y + 122, 182, 32, '여기부터' + key(i + 1), GREEN, () => order(i));
       });
     },
     pickup() {
       const p = d.pickup, j = d.job;
       menu.rect(0, 0, MENU_W, MENU_H, [196, 180, 160]);
-      for (let x = 0; x < MENU_W; x += 28) menu.rect(x, 0, 1, 196, [164, 148, 132]);
-      for (let y = 0; y < 196; y += 28) menu.rect(0, y, MENU_W, 1, [164, 148, 132]);
+      const pw = panel.w, floor = d.wide ? 224 : 284; // 벽 타일과 계산대
+      for (let x = 0; x < pw; x += 28) panel.rect(x, 0, 1, floor - 88, [164, 148, 132]);
+      for (let y = 0; y < floor - 88; y += 28) panel.rect(0, y, pw, 1, [164, 148, 132]);
+      panel.rect(0, floor, pw, 24, [214, 168, 112]); panel.rect(0, floor + 24, pw, 172, [118, 80, 56]);
       menu.rect(12, 18, 198, 54, [122, 52, 40]); T(j.store, 111, 29, [255, 236, 200], 2, 1);
       T(d.legs.length > 1 ? j.food + ' (두 집)' : j.food, 111, 88, [70, 44, 32], 1, 1, false);
-      menu.rect(0, 284, MENU_W, 24, [214, 168, 112]); menu.rect(0, 308, MENU_W, 172, [118, 80, 56]);
       p.list.forEach((n, i) => {
         const x = 8 + i * 71, bad = p.wrong === i;
         const body = bad ? [226, 140, 130] : [236, 236, 232];
@@ -534,34 +575,34 @@ export function createDelivery(THREE, font, rand, emit, world) {
         menu.rect(x + 10, 224, 44, 50, [255, 255, 255]);
         T(n, x + 32, 230, [16, 16, 20], 1, 1, false);
         for (let k = 0; k < 14; k++) menu.rect(x + 15 + k * 2.5, 250, (k * 7 + i * 3) % 3 ? 1 : 2, 16, [30, 30, 30]);
-        hot.push([x, 156, 68, 130, () => bag(i)]);
+        spot(x, 156, 68, 130, () => bag(i));
       });
       menu.rect(38, 320, 146, 150, [14, 14, 18]); menu.rect(42, 324, 138, 142, [236, 238, 232]);
       menu.rect(42, 324, 138, 20, [34, 140, 100]); T('매장 픽업', 111, 326, [255, 255, 255], 1, 1, false);
       T('내 픽업 번호', 111, 350, [70, 70, 76], 1, 1, false);
       menu.rect(54, 370, 114, 44, [250, 204, 40]); T(p.mine, 111, 376, [16, 16, 20], 2, 1, false);
-      T(p.wrong >= 0 ? '번호 다름! -5초' : '같은 봉투를 터치', 111, 422, p.wrong >= 0 ? [200, 30, 30] : [60, 60, 66], 1, 1, false);
-      T('(키보드 1 2 3)', 111, 442, [120, 120, 126], 1, 1, false);
+      T(p.wrong >= 0 ? '번호 다름! -5초' : '같은 봉투 고르기', 111, 422, p.wrong >= 0 ? [200, 30, 30] : [60, 60, 66], 1, 1, false);
+      if (!d.touch) T('(키보드 1 2 3)', 111, 442, [120, 120, 126], 1, 1, false);
     },
     door() {
       const p = d.door, j = d.job, K = KINDS[j.kind], big = menu.width(p.mine) > 60 ? 1 : 2;
       menu.rect(0, 0, MENU_W, MENU_H, K.color.map(v => v * 0.34));
-      menu.rect(0, 392, MENU_W, 88, [92, 86, 84]);
+      panel.rect(0, d.wide ? 208 : 392, panel.w, 88, [92, 86, 84]);
       T(K.of(j.building) + ' 도착! 어느 문일까요?', 111, 14, [255, 255, 255], 1, 1);
       if (j.clean) T('깔끔한 정차 +500', 111, 34, [130, 240, 170], 1, 1);
       menu.rect(40, 58, 142, 72, [14, 14, 18]); menu.rect(44, 62, 134, 64, [236, 238, 232]);
       T('받는 곳', 111, 68, [70, 70, 76], 1, 1, false); T(p.mine + (j.kind === 'apt' ? '호' : ''), 111, big > 1 ? 90 : 98, [16, 16, 20], big, 1, false);
       p.list.forEach((n, i) => {
-        const x = 16 + (i % 2) * 102, y = 146 + (i >> 1) * 124, bad = p.wrong.includes(i);
+        const x = d.wide ? 29 + i * 102 : 16 + (i % 2) * 102, y = d.wide ? 108 : 146 + (i >> 1) * 124, bad = p.wrong.includes(i), draw = () => {
         menu.rect(x - 3, y - 3, 94, 120, [34, 34, 46]);
         const c = bad ? [148, 70, 70] : j.kind === 'office' ? [120, 146, 168] : j.kind === 'market' ? [168, 120, 60] : [146, 112, 86];
         menu.rect(x, y, 88, 117, c); if (j.kind === 'market') for (let k = 0; k < 6; k++) menu.rect(x + k * 15, y, 8, 8, [230, 230, 220]);
         if (j.kind === 'office') menu.rect(x + 43, y + 36, 2, 81, [60, 76, 92]); else { menu.rect(x + 8, y + 40, 72, 3, c.map(v => v * 0.75)); menu.rect(x + 8, y + 78, 72, 3, c.map(v => v * 0.75)); menu.rect(x + 70, y + 58, 8, 8, [236, 200, 90]); }
         menu.rect(x + 3, y + 11, 82, 22, [236, 230, 214]); T(n, x + 44, y + 14, [24, 20, 20], 1, 1, false);
-        hot.push([x, y, 88, 117, () => ring(i)]);
+        spot(x, y, 88, 117, () => ring(i)); }; if (d.wide) free(draw); else draw();
       });
-      T(p.wrong.length ? '다른 집이에요! -500' : '맞는 문을 터치', 111, 410, p.wrong.length ? [255, 130, 120] : [255, 255, 255], 1, 1);
-      T('(키보드 1 2 3 4)', 111, 432, [190, 190, 204], 1, 1);
+      T(p.wrong.length ? '다른 집이에요! -500' : '맞는 문 고르기', 111, 410, p.wrong.length ? [255, 130, 120] : [255, 255, 255], 1, 1);
+      if (!d.touch) T('(키보드 1 2 3 4)', 111, 432, [190, 190, 204], 1, 1);
     },
     talk() {
       const t = d.say, K = KINDS[d.job.kind], c = t.coat;
@@ -592,8 +633,9 @@ export function createDelivery(THREE, font, rand, emit, world) {
       const msg = r.won.length ? [`${r.won[0][0]} +${num(r.won[0][1])}`, [130, 240, 170]] : r.loyal ? [`${r.store} 단골 ${r.loyal}단계!`, [255, 196, 50]] : r.record && d.shift.count > 1 ? ['최고 수입 갱신!', [255, 124, 192]] : null;
       if (msg) T(msg[0], 111, y + 56, msg[1], 1, 1); if (r.won.length > 1) T(`그 밖에 ${r.won.length - 1}개 달성`, 111, y + 73, [130, 240, 170], 1, 1);
       if (d.ch) { const g = d.pace(); if (g !== null) T(`최고 기록보다 ${paceText(g)}`, 111, 346, g < 0 ? [255, 130, 120] : [130, 240, 170], 1, 1); T(`도전 ${d.ch.count}건 ${won(d.ch.total)}`, 111, 366, [255, 124, 192], 1, 1); } else { if (r.side && r.side.crew) T(`후배 +${num(r.side.crew)}${r.side.sale ? ` 가게 +${num(r.side.sale)}` : ''}`, 111, 344, [160, 232, 190], 1, 1); aim(364); }
-      button(31, 396, 160, 38, '다음 콜 받기', ORANGE, newCalls);
-      button(31, 442, 160, 28, d.ch ? '그만하기' : '퇴근하기', NAVY, quit);
+      const two = d.wide; // 가로에서는 두 단추를 나란히
+      button(two ? 8 : 31, 396, two ? 124 : 160, 38, '다음 콜 받기', ORANGE, newCalls);
+      button(two ? 138 : 31, two ? 396 : 442, two ? 76 : 160, two ? 38 : 28, d.ch ? '그만하기' : '퇴근하기', NAVY, quit);
     },
   };
 
@@ -601,7 +643,10 @@ export function createDelivery(THREE, font, rand, emit, world) {
   d.draw = () => {
     if (!d.dirty) return;
     d.dirty = false; hot = []; menu.clear();
+    WIDE.rows = d.result ? d.result.rows.length : 0; const w = WIDE[d.mode === 'board' && d.board.tab === 'online' ? 'online' : d.mode];
+    map = d.wide ? (typeof w === 'function' ? w() : w) || [] : null;
     if (screens[d.mode]) screens[d.mode]();
+    map = null; // 아래는 어느 배치든 같은 자리
     if (d.ch) { menu.rect(0, 0, 44, 20, d.ch.left < 30 ? [200, 40, 50] : [196, 48, 92]); T(clock(d.ch.left), 22, 2, [255, 255, 255], 1, 1); }
     const h = hot[d.focus]; // 게임패드·방향키로 고른 단추
     if (h) { const [x, y, w, hh] = h, c = [255, 255, 255]; menu.rect(x - 2, y - 2, w + 4, 2, c); menu.rect(x - 2, y + hh, w + 4, 2, c); menu.rect(x - 2, y, 2, hh, c); menu.rect(x + w, y, 2, hh, c); }
@@ -624,7 +669,18 @@ export function createDelivery(THREE, font, rand, emit, world) {
   d.tap = (x, y) => {
     d.draw(); d.focus = -1;
     for (let i = hot.length - 1; i >= 0; i--) { const [hx, hy, w, h, fn] = hot[i]; if (x >= hx && x < hx + w && y >= hy && y < hy + h) { fn(); return true; } }
+    let near = null, gap = 7; // 손가락이 살짝 빗나가면 가장 가까운 단추로 본다
+    if (d.touch) for (const h of hot) { const g = Math.hypot(Math.max(h[0] - x, 0, x - h[0] - h[2]), Math.max(h[1] - y, 0, y - h[1] - h[3])); if (g < gap) { gap = g; near = h; } }
+    if (near) { near[4](); return true; }
     return false;
+  };
+  /** 화면 모양이 바뀌면 배치를 바꾼다 */
+  d.layout = wide => { d.wide = wide; panel = wide ? broad : tall; d.focus = -1; d.dirty = true; return panel; };
+  /** 마우스가 올라간 단추를 밝힌다. 단추 위면 true */
+  d.hover = (x, y) => {
+    d.draw(); let n = -1;
+    for (let i = hot.length - 1; i >= 0 && n < 0; i--) { const [hx, hy, w, h] = hot[i]; if (x >= hx && x < hx + w && y >= hy && y < hy + h) n = i; }
+    if (n !== d.focus) { d.focus = n; d.dirty = true; } return n >= 0;
   };
   /** 방향키·게임패드로 단추 옮기기 */
   d.move = (dx, dy) => {
@@ -634,6 +690,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
     hot.forEach((h, i) => { const [a, b] = c(h), u = (a - x) * dx + (b - y) * dy, v = Math.abs((a - x) * dy) + Math.abs((b - y) * dx); if (i !== d.focus && u > 4 && u + v * 2 < score) { score = u + v * 2; best = i; } });
     if (best >= 0) { d.focus = best; d.dirty = true; }
   };
+  d.box = () => hot[d.focus] && hot[d.focus].slice(0, 4); // 고른 단추의 자리(시험용)
   d.press = () => { d.draw(); const h = hot[d.focus]; if (h) { h[4](); return true; } return false; };
   d.back = () => { if (d.mode === 'week' || d.mode === 'guests') { open('note')(); return true; } if (['daily', 'dayend', 'note', 'crew', 'shop', 'bikes', 'garage', 'dream', 'board', 'ending'].includes(d.mode)) { back(); return true; } return false; };
   const MOVES = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };

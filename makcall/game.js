@@ -1,6 +1,6 @@
 // 막콜 본편: 도로, 구역, 차량, 운전석, 규칙. 그래픽 효과는 gfx.js가 맡는다.
 import { Panel } from './panel.js';
-import { createDelivery, won, CRUISE_KMH, MENU_W, MENU_H, WEATHER, BUILDINGS, KINDS } from './delivery.js';
+import { createDelivery, won, CRUISE_KMH, MENU_W, MENU_H, WIDE_W, WIDE_H, WEATHER, BUILDINGS, KINDS } from './delivery.js';
 import { LANES, ROAD_HALF, BIKE_HALF, ALLEY, ALLEY_EDGE, centerX, slope, curvature, newBike, stepBike } from './ride.js';
 import { createCity, crossNear, signalAt, STOP_BACK } from './city.js';
 import { PAINTS, BIKES } from './progress.js';
@@ -630,8 +630,8 @@ export function createGame(THREE, font, saved, renderer) {
     bodyMesh.geometry.dispose(); bodyMesh.geometry = next.geometry; next.material.dispose();
   }
   let W = 270, H = 480, cockpitK = 1;
-  function resize(w, h) {
-    W = w; H = h;
+  function resize(w, h, px = 1, css = 1) {
+    W = w; H = h; perPx = px; perCss = css;
     overlayCamera.right = W; overlayCamera.bottom = H; overlayCamera.updateProjectionMatrix();
     cockpitK = H / 480 * (W > H ? 1.22 : 1); // 가로 화면에서는 운전석을 조금 키운다
     cockpit.position.set(W / 2, H, 0); cockpit.scale.set(cockpitK, cockpitK, 1);
@@ -903,18 +903,23 @@ export function createGame(THREE, font, saved, renderer) {
     else if (b.s - goal > 14) { b.s = goal - 36; b.v = 3; delivery.time -= 2; pop('지나쳤어요! 다시', [255, 220, 110]); }
   }
   const menuGeo = new THREE.BufferGeometry();
-  menuGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, MENU_W, 0, 0, MENU_W, MENU_H, 0, 0, 0, 0, MENU_W, MENU_H, 0, 0, MENU_H, 0], 3));
+  menuGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0], 3));
   menuGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2));
-  const menuQ = new THREE.Mesh(menuGeo, textured(delivery.menu.tex)); menuQ.renderOrder = 41; overlay.add(menuQ);
+  const menuMats = [textured(delivery.layout(true).tex), textured(delivery.layout(false).tex)], menuQ = new THREE.Mesh(menuGeo, menuMats[1]); menuQ.renderOrder = 41; overlay.add(menuQ);
   const shadeQ = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ color: 0x0a0a16, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   shadeQ.renderOrder = 40; overlay.add(shadeQ);
-  let menuK = 1;
+  let menuK = 1, perPx = 1, perCss = 1; // 글자판 한 칸이 차지하는 실제 점과 화면 크기(CSS px)
   function layoutMenu() {
-    menuK = Math.min(W / MENU_W, H / MENU_H);
-    menuQ.scale.set(menuK, menuK, 1); menuQ.position.set(Math.round((W - MENU_W * menuK) / 2), Math.round((H - MENU_H * menuK) / 2), 0);
+    // 한 칸(세로)과 두 칸(가로) 가운데 글자가 더 크게 나오는 쪽. 큰 모니터에서는 너무 커지지 않게 막는다
+    const fit = (w, h) => Math.min(W / w, H / h), wide = fit(WIDE_W, WIDE_H) > fit(MENU_W, MENU_H), p = delivery.layout(wide);
+    const full = fit(p.w, p.h), cap = 2.4 / perCss; let k = Math.min(full, cap) * perPx; const whole = Math.floor(k + 0.001); if (whole >= 1 && whole / k > (cap < full ? 0.75 : 0.88)) k = whole; // 정수배면 획이 고르다
+    menuK = k / perPx; menuQ.material = menuMats[wide ? 0 : 1];
+    menuQ.scale.set(p.w * menuK, p.h * menuK, 1); menuQ.position.set(Math.round((W - p.w * menuK) / 2 * perPx) / perPx, Math.round((H - p.h * menuK) / 2 * perPx) / perPx, 0);
     shadeQ.position.set(W / 2, H / 2, 0); shadeQ.scale.set(W / 2, H / 2, 1);
   }
   /** 화면 안 좌표(내부 해상도)를 눌렀을 때 */
+  const menuBox = () => ({ k: menuK, px: perPx, H, w: menuQ.scale.x / menuK, h: menuQ.scale.y / menuK }); // 시험용
+  const hover = (x, y) => delivery.inMenu() && delivery.hover((x - menuQ.position.x) / menuK, (y - menuQ.position.y) / menuK);
   const tap = (x, y) => delivery.inMenu() && delivery.tap((x - menuQ.position.x) / menuK, (y - menuQ.position.y) / menuK);
 
   // 배달 중 규칙: 시간, 음식 상태, 단속, 도착
@@ -1269,5 +1274,5 @@ export function createGame(THREE, font, saved, renderer) {
 
   resize(270, 480);
   resetTraffic(0); updateChunks(0, true); atmosphere(0, ZONES[0], true);
-  return { scene, camera, overlay, draw, parked, setQuality, fx, cur, setWeather: w => { weather = w; }, resize, update, state, events, settings, jumpZone, place, resetTraffic, cars, zoneAt, delivery, tap, city };
+  return { scene, camera, overlay, draw, parked, setQuality, fx, cur, setWeather: w => { weather = w; }, resize, update, state, events, settings, jumpZone, place, resetTraffic, cars, zoneAt, delivery, tap, hover, menuBox, city };
 }

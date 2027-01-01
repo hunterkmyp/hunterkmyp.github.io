@@ -25,55 +25,54 @@
 <div id="fps" hidden></div>
 
 <div class="cover" id="intro">
-  <div class="card">
-    <h1>막콜</h1>
-    <p>콜을 받고, 봉투를 챙겨, 문 앞까지 배달하세요. 차 사이를 가깝게 지나면 위험수당이 쌓여요.</p>
-    <p class="dim">PC: ← → 조향, ↑ 가속, ↓ 제동, 스페이스 경적. 메뉴는 방향키와 Enter<br>휴대폰: 화면을 누른 채 좌우로 끌어 조향, 아래 버튼으로 가속·제동</p>
-    <p class="dim" id="ios" hidden>아이폰: 공유 버튼 → "홈 화면에 추가"로 열면 전체 화면으로 할 수 있어요.</p>
-    <p id="error" hidden></p>
-    <button class="big" id="start" type="button" disabled>불러오는 중</button>
+  <div class="card start">
+    <div>
+      <h1>막콜</h1>
+      <p>콜을 받고, 봉투를 챙겨, 문 앞까지 배달하세요. 차 사이를 가깝게 지나면 위험수당이 쌓여요.</p>
+    </div>
+    <div>
+      <ul class="how only-pc"><li><kbd>←</kbd><kbd>→</kbd> 옆으로 움직이기</li><li><kbd>↑</kbd> 가속 <kbd>↓</kbd> 제동</li><li><kbd>스페이스</kbd> 경적 <kbd>Esc</kbd> 설정</li><li>메뉴는 마우스나 방향키와 <kbd>Enter</kbd></li></ul>
+      <ul class="how only-touch"><li>화면을 누른 채 좌우로 끌면 움직여요</li><li>왼쪽 아래 제동, 오른쪽 아래 가속</li><li>세로로도 가로로도 할 수 있어요</li></ul>
+      <p class="dim" id="ios" hidden>아이폰: 공유 버튼 → "홈 화면에 추가"로 열면 전체 화면으로 할 수 있어요.</p>
+      <p id="error" hidden></p>
+      <button class="big" id="start" type="button" disabled>불러오는 중</button>
+    </div>
   </div>
 </div>
 
 <div class="cover" id="sheet" hidden>
-  <div class="card">
-    <h2>설정</h2>
-    <div>순위에 표시할 이름</div>
-    <div class="row"><input id="name" type="text" maxlength="8" autocomplete="off" aria-label="순위에 표시할 이름"></div>
-    <div class="dim" id="name-note" role="status" hidden>이 이름은 쓸 수 없어 '라이더'로 나와요.</div>
-    <div>조향 감도 <span class="dim" id="handling-note"></span></div>
-    <div class="row"><button type="button" data-set="handling:soft">부드럽게</button><button type="button" data-set="handling:normal">보통</button><button type="button" data-set="handling:sharp">민감</button></div>
-    <div>자동 가속 (시속 100km 유지)</div>
-    <div class="row"><button type="button" data-set="auto:true">켜기</button><button type="button" data-set="auto:false">끄기</button></div>
-    <div>화면 흔들림</div>
-    <div class="row"><button type="button" data-set="shake:true">켜기</button><button type="button" data-set="shake:false">끄기</button></div>
-    <div>멀미 줄이기 <span class="dim">흔들림·기울임·번짐을 낮춤</span></div>
-    <div class="row"><button type="button" data-set="calm:auto">자동</button><button type="button" data-set="calm:true">켜기</button><button type="button" data-set="calm:false">끄기</button></div>
-    <div class="dim" id="calm-note"></div>
-    <div>차량 수</div>
-    <div class="row"><button type="button" data-set="traffic:0">적게</button><button type="button" data-set="traffic:1">보통</button><button type="button" data-set="traffic:2">많게</button></div>
-    <div>화질 <span class="dim" id="quality-note"></span></div>
-    <div class="row"><button type="button" data-set="quality:low">가볍게</button><button type="button" data-set="quality:high">선명</button><button type="button" data-set="quality:ultra">최고</button></div>
-    <div>느리면 화질 자동으로 낮추기</div>
-    <div class="row"><button type="button" data-set="autoQ:true">켜기</button><button type="button" data-set="autoQ:false">끄기</button></div>
-    <div>속도 번짐</div>
-    <div class="row"><button type="button" data-set="blur:true">켜기</button><button type="button" data-set="blur:false">끄기</button></div>
-    <div>굵은 픽셀 (옛날 게임 느낌)</div>
-    <div class="row"><button type="button" data-set="chunky:true">켜기</button><button type="button" data-set="chunky:false">끄기</button></div>
-    <div>음악</div>
-    <div class="row"><button type="button" data-set="music:true">켜기</button><button type="button" data-set="music:false">끄기</button></div>
-    <div>효과음</div>
-    <div class="row"><button type="button" data-set="sfx:true">켜기</button><button type="button" data-set="sfx:false">끄기</button></div>
-    <div>속도 표시(FPS)</div>
-    <div class="row"><button type="button" data-set="fps:true">켜기</button><button type="button" data-set="fps:false">끄기</button></div>
-    <div>저장 백업 <span class="dim">파일로 옮기거나 되살리기</span></div>
-    <div class="row"><button type="button" id="export">내보내기</button><button type="button" id="import">불러오기</button></div>
-    <div class="dim" id="backup-note" role="status"></div>
-    <input id="file" type="file" accept=".json,application/json" hidden>
-    <button class="big alt" id="full" type="button">전체 화면</button>
-    <button class="big alt" id="next" type="button">다음 구역으로 넘어가기</button>
-    <button class="big alt" id="home" type="button" hidden>처음 화면으로</button>
-    <button class="big" id="resume" type="button">닫기</button>
+  <div class="card settings" role="dialog" aria-label="설정">
+    <div class="bar"><h2>설정</h2><button id="resume" type="button">닫기</button></div>
+    <div class="groups">
+    <section><h3>조작</h3>
+      <div class="opt"><div class="lab">조향 감도</div><div class="row" role="group" aria-label="조향 감도"><button type="button" data-set="handling:soft">부드럽게</button><button type="button" data-set="handling:normal">보통</button><button type="button" data-set="handling:sharp">민감</button></div></div>
+      <div class="opt"><div class="lab">자동 가속 <span class="dim">시속 100km 유지</span></div><div class="row" role="group" aria-label="자동 가속 시속 100km 유지"><button type="button" data-set="auto:true">켜기</button><button type="button" data-set="auto:false">끄기</button></div></div>
+      <div class="opt"><div class="lab">차량 수</div><div class="row" role="group" aria-label="차량 수"><button type="button" data-set="traffic:0">적게</button><button type="button" data-set="traffic:1">보통</button><button type="button" data-set="traffic:2">많게</button></div></div>
+      <div class="opt"><div class="lab">순위에 표시할 이름</div><div class="row"><input id="name" type="text" maxlength="8" autocomplete="off" enterkeyhint="done" aria-label="순위에 표시할 이름"></div>
+      <div class="dim" id="name-note" role="status" hidden>이 이름은 쓸 수 없어 '라이더'로 나와요.</div></div>
+    </section>
+    <section><h3>편안함과 소리</h3>
+      <div class="opt"><div class="lab">멀미 줄이기 <span class="dim">흔들림·기울임·번짐</span></div><div class="row" role="group" aria-label="멀미 줄이기 흔들림·기울임·번짐"><button type="button" data-set="calm:auto">자동</button><button type="button" data-set="calm:true">켜기</button><button type="button" data-set="calm:false">끄기</button></div><div class="dim" id="calm-note"></div></div>
+      <div class="opt"><div class="lab">화면 흔들림</div><div class="row" role="group" aria-label="화면 흔들림"><button type="button" data-set="shake:true">켜기</button><button type="button" data-set="shake:false">끄기</button></div></div>
+      <div class="opt"><div class="lab">속도 번짐</div><div class="row" role="group" aria-label="속도 번짐"><button type="button" data-set="blur:true">켜기</button><button type="button" data-set="blur:false">끄기</button></div></div>
+      <div class="opt"><div class="lab">음악</div><div class="row" role="group" aria-label="음악"><button type="button" data-set="music:true">켜기</button><button type="button" data-set="music:false">끄기</button></div></div>
+      <div class="opt"><div class="lab">효과음</div><div class="row" role="group" aria-label="효과음"><button type="button" data-set="sfx:true">켜기</button><button type="button" data-set="sfx:false">끄기</button></div></div>
+    </section>
+    <section><h3>화질</h3>
+      <div class="opt"><div class="lab">화질 <span class="dim" id="quality-note"></span></div><div class="row" role="group" aria-label="화질"><button type="button" data-set="quality:low">가볍게</button><button type="button" data-set="quality:high">선명</button><button type="button" data-set="quality:ultra">최고</button></div></div>
+      <div class="opt"><div class="lab">느리면 자동으로 낮추기</div><div class="row" role="group" aria-label="느리면 자동으로 낮추기"><button type="button" data-set="autoQ:true">켜기</button><button type="button" data-set="autoQ:false">끄기</button></div></div>
+      <div class="opt"><div class="lab">굵은 픽셀 <span class="dim">옛날 게임 느낌</span></div><div class="row" role="group" aria-label="굵은 픽셀 옛날 게임 느낌"><button type="button" data-set="chunky:true">켜기</button><button type="button" data-set="chunky:false">끄기</button></div></div>
+      <div class="opt"><div class="lab">속도 표시(FPS)</div><div class="row" role="group" aria-label="속도 표시(FPS)"><button type="button" data-set="fps:true">켜기</button><button type="button" data-set="fps:false">끄기</button></div></div>
+    </section>
+    <section><h3>저장과 이동</h3>
+      <div class="opt"><div class="lab">저장 백업 <span class="dim">파일로 옮기거나 되살리기</span></div><div class="row"><button type="button" id="export">내보내기</button><button type="button" id="import">불러오기</button></div>
+      <div class="dim" id="backup-note" role="status"></div></div>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <button class="big alt" id="full" type="button">전체 화면</button>
+      <button class="big alt" id="next" type="button">다음 구역으로 넘어가기</button>
+      <button class="big alt" id="home" type="button" hidden>처음 화면으로</button>
+    </section>
+    </div>
   </div>
 </div>
 <script src="firebase-config.js"></script>

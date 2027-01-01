@@ -38,7 +38,7 @@ async function boot() {
   renderer.autoClear = false;
 
   const game = createGame(THREE, font, clean(saved), renderer);
-  const S = game.settings; Object.defineProperty(S, 'touch', { value: touch }); Object.defineProperty(S, 'still', { get: () => (S.calm === 'auto' ? less.matches : S.calm) }); // 안내 글을 조작 방식에 맞춘다(저장하지 않음)
+  const S = game.settings; Object.defineProperty(S, 'touch', { value: touch }); game.delivery.touch = touch; Object.defineProperty(S, 'still', { get: () => (S.calm === 'auto' ? less.matches : S.calm) }); // 안내 글을 조작 방식에 맞춘다(저장하지 않음)
   const D = game.delivery;
   D.setProgress(S.progress);
   D.name = S.name;
@@ -52,11 +52,13 @@ async function boot() {
   function fit() {
     const q = QUALITY[S.quality], dpr = Math.min(window.devicePixelRatio || 1, 2), aspect = Math.min(Math.max(innerWidth / innerHeight, 0.42), 2.4);
     const cssH = Math.min(innerHeight, innerWidth / aspect);
-    const H = Math.round(S.chunky ? 480 : Math.max(360, Math.min(cssH * dpr, q.height) * scale)), W = Math.round(H * aspect);
+    const upright = aspect < 1, cap = q.height * (upright ? 1.4 : 1); // 세로 화면은 폭이 좁아 더 촘촘히 그려도 가볍다
+    const H = Math.round(S.chunky ? 480 : Math.max(360, Math.min(cssH * dpr, cap) * scale)), W = Math.round(H * aspect);
     renderer.setPixelRatio(1); renderer.setSize(W, H, false);
-    // 글자판은 늘 세로 480칸 안팎으로 그린다. 정수배가 되면 글자가 또렷하다
-    const k = Math.max(1, Math.round(H / 480)), vh = H / k >= 430 && H / k <= 600 ? H / k : 480;
-    game.resize(Math.round(vh * aspect), Math.round(vh));
+    // 글자 한 칸의 화면 크기를 기기에 맞춘다(폰 가로 1.15, 세로 1.6, PC는 창 크기대로). 정수배가 되면 획이 고르다
+    const want = upright ? Math.min(1.6, cssH * aspect / 230) : Math.min(1.8, Math.max(1.15, cssH / 480)), raw = want * H / cssH, whole = Math.max(1, Math.round(raw)), k = Math.abs(whole / raw - 1) < 0.25 ? whole : raw, vh = H / k;
+    game.resize(Math.round(vh * aspect), Math.round(vh), k, cssH / vh);
+    document.body.classList.toggle('upright', upright); document.body.style.setProperty('--hud', Math.ceil(54 * cssH / vh + (innerHeight - cssH) / 2) + 'px'); // 위쪽 표시 칸 바로 아래
     game.setQuality(W, H);
     canvas.classList.toggle('chunky', S.chunky);
     canvas.style.width = Math.floor(cssH * aspect) + 'px'; canvas.style.height = Math.floor(cssH) + 'px';
@@ -64,7 +66,7 @@ async function boot() {
     $('quality-note').textContent = `${q.label} · ${W}×${H}`;
   }
   let view = { w: 1, h: 1 };
-  addEventListener('resize', fit);
+  addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250));
   fit();
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); running = false; $('intro').hidden = false; $('sheet').hidden = true; fail('그래픽 장치가 멈췄어요. 새로 고침하면 이어서 할 수 있어요.'); });
 
@@ -98,6 +100,10 @@ async function boot() {
     if (drag) return; drag = { id: e.pointerId, x: e.clientX }; canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse') { // 마우스가 단추 위에 있으면 손 모양과 테두리로 알려 준다
+      const r = canvas.getBoundingClientRect(), on = running && game.hover((e.clientX - r.left) * view.w / r.width, (e.clientY - r.top) * view.h / r.height);
+      canvas.style.cursor = on ? 'pointer' : '';
+    }
     if (!drag || e.pointerId !== drag.id) return;
     const range = Math.min(90, innerWidth * 0.17);
     let dx = e.clientX - drag.x;
@@ -165,7 +171,7 @@ async function boot() {
     audio.apply(); audio.play('click', 0.5); sync(); save();
   });
   if (less.addEventListener) less.addEventListener('change', sync);
-  function open_(on) { document.activeElement?.blur?.(); $('next').hidden = D.mode !== 'free'; $('home').hidden = D.mode === 'title'; $('sheet').hidden = !on; if (on) sync(); running = !on; release(); if (on) audio.play('click', 0.5); }
+  function open_(on) { document.activeElement?.blur?.(); $('next').hidden = D.mode !== 'free'; $('home').hidden = D.mode === 'title'; $('sheet').hidden = !on; if (on) { sync(); $('sheet').firstElementChild.scrollTop = 0; } running = !on; release(); if (on) audio.play('click', 0.5); }
   $('gear').addEventListener('click', () => open_(true));
   $('resume').addEventListener('click', () => open_(false));
   $('next').addEventListener('click', () => { game.jumpZone(); open_(false); });
@@ -234,7 +240,7 @@ async function boot() {
       audio.frame(game.state.bike, game.zoneAt(game.state.bike.s).z, i.brake, !D.inMenu(), game.cur.rain);
       if (D.inMenu() && (drag || hold.gas.size || hold.brake.size)) release();
     } else if (!$('intro').hidden) game.update(dt, { steer: 0 });
-    $('pad').hidden = !(running && !D.inMenu());
+    $('pad').hidden = !(running && !D.inMenu()); $('gear').hidden = D.inMenu() && D.mode !== 'title'; document.body.classList.toggle('home', D.mode === 'title'); // 다른 메뉴에서는 단추를 가리지 않게 숨긴다
     game.draw(dt);
     acc += real; frames++;
     if (acc > 0.5) {
@@ -251,6 +257,5 @@ async function boot() {
   window.claude?.hot?.snapshot?.(() => ({ shift: D.shift }));
   const resume = data => { if (data && data.shift) D.shift = data.shift; requestAnimationFrame(loop); };
   if (window.claude?.hot?.ready) window.claude.hot.ready(resume); else resume(window.claude?.hot?.data);
-  $('handling-note').textContent = Object.values(HANDLING).map(h => h.label).join(' · ');
 }
 boot();
