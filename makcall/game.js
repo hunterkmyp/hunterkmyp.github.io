@@ -612,9 +612,9 @@ export function createGame(THREE, font, saved, renderer) {
   let hud = new Panel(THREE, font, 270, 140), hudQ = null, flash = null, fadeQ = null;
   function makeHud(W) {
     if (hudQ) { overlay.remove(hudQ); hudQ.geometry.dispose(); hud.tex.dispose(); }
-    hud = new Panel(THREE, font, W, 150);
+    hud = new Panel(THREE, font, W, 200);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, W, 0, 0, W, 150, 0, 0, 0, 0, W, 150, 0, 0, 150, 0], 3));
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, W, 0, 0, W, 200, 0, 0, 0, 0, W, 200, 0, 0, 200, 0], 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2));
     hudQ = new THREE.Mesh(g, textured(hud.tex)); hudQ.renderOrder = 20; overlay.add(hudQ);
   }
@@ -1153,6 +1153,8 @@ export function createGame(THREE, font, saved, renderer) {
     hud.rect(5, 48, W - 10, 3, [10, 10, 20], 150); hud.rect(5, 48, (W - 10) * done, 3, [70, 232, 164]);
     state.pops.forEach((p, i) => hud.text(p.msg, W / 2, 68 + i * 20, p.col, 1, 1));
     const b = state.bike, light = job && job.phase !== 'road' ? null : city.nextLine(b.s, state.t);
+    const tip = job && delivery.guide(b, job.phase, job.phase === 'alley' ? ALLEY + dongAt(job.building) - b.s : 0, settings.touch);
+    if (tip && !(delivery.countdown > 0)) { hud.rect(W / 2 - 108, 152, 216, 42, [20, 60, 50], 215); tip.forEach((t, i) => hud.text(t, W / 2, 155 + i * 19, i ? [214, 240, 226] : [255, 240, 150], 1, 1)); }
     const warn = light && light.dist < 85 && light.color !== 'green' ? light : null;
     if (warn) hud.text(warn.color === 'red' ? '빨간불! 멈춰요' : '노란불, 속도 줄여요', W / 2, 132, warn.color === 'red' ? [255, 110, 96] : [255, 214, 80], 1, 1);
     if (state.wrong > 1.5 && !warn) hud.text(`중앙선을 넘었어요 ${Math.ceil(5 - state.wrong)}`, W / 2, 132, [255, 110, 96], 1, 1);
@@ -1168,7 +1170,7 @@ export function createGame(THREE, font, saved, renderer) {
       if (delivery.countdown > 0) hud.text(String(Math.ceil(delivery.countdown)), W / 2, 96, [255, 255, 255], 3, 1);
       else if (cam !== undefined) hud.text('단속 ' + job.limit + ' 이하로!', W / 2, 112, [255, 150, 120], 1, 1);
       else if (left < 180) hud.text('곧 ' + KINDS[job.kind].name, W / 2, 112, [130, 240, 170], 1, 1);
-      else if (gone < 110) hud.text('차 옆을 스치면 수당', W / 2, 112, [255, 255, 255], 1, 1);
+      else if (gone < 110 && !tip) hud.text('차 옆을 스치면 수당', W / 2, 112, [255, 255, 255], 1, 1);
     } else if (z.into < 140 && state.t > 1) hud.text(z.z.name, W / 2, 112, [255, 255, 255], 2, 1);
     hud.flush();
   }

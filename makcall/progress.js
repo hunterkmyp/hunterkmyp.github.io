@@ -36,6 +36,36 @@ export const RANKS = [
   { name: '새내기', need: 0, reward: 0 }, { name: '동네 라이더', need: 40000, reward: 5000 }, { name: '숙련 라이더', need: 150000, reward: 12000 },
   { name: '베테랑', need: 400000, reward: 30000 }, { name: '에이스', need: 1000000, reward: 60000 }, { name: '막콜 전설', need: 2500000, reward: 150000 },
 ];
+// 배달 사무소를 마련하면 후배를 들일 수 있다. 내가 배달 1건을 마칠 때마다 수입을 보탠다
+export const CREW = [
+  { name: '막내 지호', line: '아직 길을 자주 헤매요', price: 80000, base: 700 },
+  { name: '골목대장 수아', line: '지름길을 다 알아요', price: 180000, base: 1200 },
+  { name: '베테랑 만석', line: '비가 와도 늦지 않아요', price: 360000, base: 2000 },
+];
+export const CREW_MAX = 5;
+export const crewPay = (i, lv) => (lv ? Math.round(CREW[i].base * (1 + 0.35 * (lv - 1)) / 10) * 10 : 0);
+export const crewCost = (i, lv) => (lv === 0 ? CREW[i].price : lv < CREW_MAX ? Math.round(CREW[i].price * 0.4 * lv / 1000) * 1000 : null);
+// 내 가게 막콜상회: 메뉴를 늘리고 분점을 낸다. 매출은 금고에 쌓이고 직접 꺼낸다
+export const MENUS = [
+  { name: '꼬마김밥', price: 0, sale: 800 }, { name: '달걀라면', price: 150000, sale: 1000 }, { name: '등심돈가스', price: 300000, sale: 1500 },
+  { name: '철판볶음밥', price: 550000, sale: 2200 }, { name: '막콜정식', price: 900000, sale: 3200 },
+];
+export const BRANCHES = [2000000, 4000000, 8000000]; // 분점 1개마다 매출이 한 배씩 늘어난다
+export const TILL = 20; // 금고는 배달 20건어치까지 쌓인다
+export const shopSale = p => (p.home >= 4 ? MENUS.slice(0, p.shop.menu).reduce((a, m) => a + m.sale, 0) * (1 + p.shop.branch) : 0);
+export function hire(p, i) { const c = CREW[i] && p.home >= 3 ? crewCost(i, p.crew[i]) : null; if (c === null || p.wallet < c || (i > 0 && !p.crew[i - 1])) return false; p.wallet -= c; p.crew[i]++; return true; }
+export function growShop(p, what) {
+  if (p.home < 4) return false;
+  const c = what === 'menu' ? MENUS[p.shop.menu] && MENUS[p.shop.menu].price : BRANCHES[p.shop.branch]; if (!c || p.wallet < c || (what === 'branch' && p.shop.menu < MENUS.length)) return false;
+  p.wallet -= c; p.shop[what]++; return true;
+}
+export function emptyTill(p) { const n = p.shop.till; p.wallet += n; p.shop.till = 0; return n; }
+/** 배달 n건을 마쳤을 때 후배와 가게가 버는 돈 */
+export function sideIncome(p, n) {
+  const crew = CREW.reduce((a, _, i) => a + crewPay(i, p.crew[i]), 0) * n, sale = shopSale(p);
+  p.wallet += crew; p.shop.till = Math.min(sale * TILL, p.shop.till + sale * n);
+  return { crew, sale: sale * n };
+}
 export const CHALLENGES = [3, 5, 10]; // 오늘의 도전 시간(분)
 export const REP_STEPS = [1, 3, 6]; // 별 4개 이상 배달 횟수 → 단골 1, 2, 3단계
 export const KEEP_RECORDS = 10;
@@ -46,7 +76,7 @@ export const GOALS = [
   { id: 'star', name: '별 5개 2번', need: 2, reward: 3500, add: e => +(e.stars === 5) },
   { id: 'near', name: '차 옆 스치기 15번', need: 15, reward: 3000, add: e => e.near },
   { id: 'safe', name: '무사고 배달 2번', need: 2, reward: 3000, add: e => +(!e.crashes && !e.violations) },
-  { id: 'bad', name: '비·눈·안개 배달 2번', need: 2, reward: 3500, add: e => +(e.weather !== 'clear') },
+  { id: 'bad', name: '궂은 날 배달 2번', need: 2, reward: 3500, add: e => +(e.weather !== 'clear') },
   { id: 'stop', name: '깔끔한 정차 2번', need: 2, reward: 2500, add: e => +e.clean },
   { id: 'tip', name: '위험수당 6,000원', need: 6000, reward: 4000, add: e => e.tip },
   { id: 'fast', name: '30초 남기고 도착 2번', need: 2, reward: 3000, add: e => +(e.left >= 30) },
@@ -65,10 +95,12 @@ export const BADGES = [
   { id: 'short10', name: '지름길 10번', need: 10, reward: 6000, v: p => p.stats.short },
   { id: 'bundle5', name: '묶음 배달 5번', need: 5, reward: 8000, v: p => p.stats.bundle },
   { id: 'story', name: '손님 이야기 3명', need: 3, reward: 15000, v: p => Object.values(p.guests).filter(n => n >= 4).length },
+  { id: 'sp5', name: '특별 콜 5번 성공', need: 5, reward: 15000, v: p => p.stats.special },
+  { id: 'boss', name: '분점 1곳', need: 1, reward: 100000, v: p => p.shop.branch },
   { id: 'bikes', name: '오토바이 4대', need: 4, reward: 20000, v: p => p.bikes.length },
   { id: 'tune', name: '정비 모두 최고', need: 12, reward: 20000, v: p => UPGRADES.reduce((a, u) => a + p.level[u.key], 0) },
 ];
-const STATS = ['earned', 'short', 'bundle', 'count', 'star5', 'near', 'safe', 'snow', 'bestShift'];
+const STATS = ['special', 'earned', 'short', 'bundle', 'count', 'star5', 'near', 'safe', 'snow', 'bestShift'];
 /** 날짜(기기 시간) → '20261231' 같은 열쇠 */
 export const dayKey = now => { const t = new Date(now); return t.getFullYear() * 10000 + (t.getMonth() + 1) * 100 + t.getDate(); };
 export function goalsOf(day) {
@@ -99,8 +131,9 @@ export function loadProgress(raw) {
   const bikes = [...new Set([0, ...(Array.isArray(r.bikes) ? r.bikes : []).map(n => int(n)).filter(n => n < BIKES.length)])];
   const guests = {}; for (const id of GUEST_IDS) guests[id] = int(r.guests && r.guests[id], 4);
   const best = o => Object.fromEntries(CHALLENGES.map(m => [m, int(o && o[m])])), day = r.daily && typeof r.daily === 'object' ? r.daily : {};
-  const daily = { day: int(day.day), today: best(day.today), all: best(day.all) };
-  return { bikes, bike: bikes.includes(r.bike) ? r.bike : 0, home: int(r.home, HOMES.length - 1), rank: int(r.rank, RANKS.length - 1), guests, daily, wallet: int(r.wallet), level, owned, paint: owned.includes(r.paint) ? r.paint : 0, rep, records, stats, goals, badges, shift };
+  const daily = { day: int(day.day), today: best(day.today), all: best(day.all), tried: (Array.isArray(day.tried) ? day.tried : []).filter((m, i, a) => CHALLENGES.includes(m) && a.indexOf(m) === i) };
+  const crew = CREW.map((_, i) => int(Array.isArray(r.crew) ? r.crew[i] : 0, CREW_MAX)), sh = r.shop && typeof r.shop === 'object' ? r.shop : {}, shop = { menu: Math.max(1, int(sh.menu, MENUS.length)), branch: int(sh.branch, BRANCHES.length), till: int(sh.till) };
+  return { tutored: r.tutored === true || stats.count > 0, crew, shop, bikes, bike: bikes.includes(r.bike) ? r.bike : 0, home: int(r.home, HOMES.length - 1), rank: int(r.rank, RANKS.length - 1), guests, daily, wallet: int(r.wallet), level, owned, paint: owned.includes(r.paint) ? r.paint : 0, rep, records, stats, goals, badges, shift };
 }
 
 /** 날이 바뀌면 오늘의 목표를 새로 시작 */
@@ -112,7 +145,7 @@ export function rollDay(p, now) {
 /** 배달 1건을 목표와 업적에 반영. 새로 이룬 것의 [이름, 상금] 목록을 돌려준다 */
 export function track(p, ev, now) {
   const won = [], s = p.stats;
-  s.count++; s.star5 += +(ev.stars === 5); s.near += ev.near; s.safe += +(!ev.crashes && !ev.violations); s.snow += +(ev.weather === 'snow'); s.earned += int(ev.sum); s.short += int(ev.short); s.bundle += +ev.bundle; s.bestShift = Math.max(s.bestShift, ev.shiftCount);
+  s.count++; s.star5 += +(ev.stars === 5); s.near += ev.near; s.safe += +(!ev.crashes && !ev.violations); s.snow += +(ev.weather === 'snow'); s.earned += int(ev.sum); s.short += int(ev.short); s.bundle += +ev.bundle; s.special += +!!ev.special; s.bestShift = Math.max(s.bestShift, ev.shiftCount);
   for (const g of rollDay(p, now)) {
     p.goals.got[g.id] = Math.min(g.need, p.goals.got[g.id] + int(g.add(ev)));
     if (p.goals.got[g.id] >= g.need && !p.goals.done.includes(g.id)) { p.goals.done.push(g.id); p.wallet += g.reward; won.push([g.name, g.reward]); }
@@ -142,11 +175,13 @@ export function buyHome(p) {
 export function nextAim(p) {
   const list = BIKES.filter((b, i) => !p.bikes.includes(i)).map(b => [b.name, b.price]);
   if (HOMES[p.home + 1]) list.push([HOMES[p.home + 1].name, HOMES[p.home + 1].price]);
+  if (p.home >= 3) CREW.forEach((c, i) => { if (!p.crew[i] && (!i || p.crew[i - 1])) list.push([c.name + ' 영입', c.price]); });
+  if (p.home >= 4) { if (MENUS[p.shop.menu]) list.push([MENUS[p.shop.menu].name, MENUS[p.shop.menu].price]); else if (BRANCHES[p.shop.branch]) list.push([`분점 ${p.shop.branch + 1}호`, BRANCHES[p.shop.branch]]); }
   return list.sort((a, b) => a[1] - b[1])[0] || null;
 }
 /** 도전 날짜는 누구나 같게 한국 시간으로 정한다 */
 export const kstDay = now => { const t = new Date(now + 9 * 3600000); return t.getUTCFullYear() * 10000 + (t.getUTCMonth() + 1) * 100 + t.getUTCDate(); };
-export function rollDaily(p, now) { const day = kstDay(now); if (p.daily.day !== day) p.daily = { day, today: Object.fromEntries(CHALLENGES.map(m => [m, 0])), all: p.daily.all }; return p.daily; }
+export function rollDaily(p, now) { const day = kstDay(now); if (p.daily.day !== day) p.daily = { day, today: Object.fromEntries(CHALLENGES.map(m => [m, 0])), all: p.daily.all, tried: [] }; return p.daily; }
 export function endDaily(p, day, min, total) { // 자정을 넘겨도 시작한 날의 기록으로 남는다
   const d = p.daily, out = { today: d.day === day && total > d.today[min], all: total > d.all[min] };
   if (out.today) d.today[min] = int(total); if (out.all) d.all[min] = int(total);

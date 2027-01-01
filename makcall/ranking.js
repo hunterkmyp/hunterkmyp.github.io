@@ -1,5 +1,5 @@
 // 온라인 순위(선택): Firebase REST API. firebase-config.js에 설정이 없으면 꺼져 있다.
-// 이름 없는 로그인(익명)으로 한 기기에 기록 하나만 갖게 하고, 더 높은 점수일 때만 고쳐 쓴다.
+// 이름 없는 로그인(익명)으로 한 기기에 기록 하나만 갖게 하고, 한 번 올린 기록은 고치지 않는다(하루 첫 판).
 // 순위는 '오늘의 도전'만 받는다: 모두 기본 오토바이라 산 물건이나 고친 저장 파일로 유리해지지 않는다
 export const COLLECTION = 'makcall_day';
 export const MAX_PER_CALL = 60000; // 배달 1건으로 벌 수 있는 상한. 규칙 파일의 값과 같아야 한다
@@ -34,15 +34,15 @@ export function createRanking(config, fetcher, store) {
   const num = f => Number((f && f.integerValue) || 0);
   let last = 0;
   return {
-    /** 도전이 끝날 때 한 번. 내 최고 기록보다 높을 때만 쓴다 */
+    /** 하루 첫 도전이 끝날 때 한 번만 */
     async submit(name, score, count, day, min) {
       score = Math.floor(score); count = Math.floor(count);
       if (!(count >= 1 && count <= 999 && score > 0 && score <= Math.min(1000000, count * MAX_PER_CALL))) return false;
       if (Date.now() - last < 5000) return false; last = Date.now();
       const me = await login(), url = `${root}/${COLLECTION}/${day}-${min}/s/${encodeURIComponent(me.uid)}`;
       const old = await call(`${url}?${key}`, 'GET', null, me.token);
-      if (old && num(old.fields && old.fields.score) >= score) return false;
-      await call(`${url}?${key}`, 'PATCH', { fields: { name: { stringValue: cleanName(name) }, score: { integerValue: String(score) }, count: { integerValue: String(count) } } }, me.token);
+      if (old) return false;
+      await call(`${url}?currentDocument.exists=false&${key}`, 'PATCH', { fields: { name: { stringValue: cleanName(name) }, score: { integerValue: String(score) }, count: { integerValue: String(count) } } }, me.token);
       return true;
     },
     async top(day, min, limit = 10) {

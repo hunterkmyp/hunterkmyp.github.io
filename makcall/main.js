@@ -35,7 +35,7 @@ async function boot() {
   renderer.autoClear = false;
 
   const game = createGame(THREE, font, clean(saved), renderer);
-  const S = game.settings;
+  const S = game.settings; Object.defineProperty(S, 'touch', { value: touch }); // 안내 글을 조작 방식에 맞춘다(저장하지 않음)
   const D = game.delivery;
   D.setProgress(S.progress);
   D.name = S.name;
@@ -192,7 +192,7 @@ async function boot() {
 
   $('start').addEventListener('click', () => { audio.start(); if (touch) fullscreen(true); $('intro').hidden = true; running = true; last = performance.now(); });
   // 구역마다 쓰는 그래픽 준비를 시작 전에 끝내, 달리다가 처음 들어갈 때 멈칫하지 않게 한다
-  for (const at of [1500, 2500, 3700, 20]) { game.place(at); game.update(0, { steer: 0 }); game.draw(0.016); await new Promise(r => setTimeout(r, 0)); }
+  for (const [at, w] of [[1500, null], [2500, 'rain'], [3700, 'snow'], [20, null]]) { game.setWeather(w); game.place(at); game.update(0, { steer: 0 }); game.draw(0.016); await new Promise(r => setTimeout(r, 0)); }
   $('start').disabled = false;
   $('start').textContent = '시동 걸기';
 
