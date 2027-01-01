@@ -253,9 +253,9 @@ export function createDelivery(THREE, font, rand, emit, world) {
     d.last = Object.assign({ cutOff }, c, best); emit('deliver'); emit('result'); go('dayend');
     if (c.first && c.total > 0) { d.unsent.push([c.total, c.count, c.day, c.min]); send(); }
   }
-  // 첫 판 기록 보내기. 인터넷이 끊겨 못 보낸 것은 두었다가 순위를 열 때 다시 보낸다(그날 안에만)
+  // 첫 판 기록 보내기. 인터넷이 끊겨 못 보낸 것은 두었다가 순위를 열 때 다시 보낸다
   async function send() {
-    const list = d.unsent.filter(u => u[2] === kstDay(Date.now())); d.unsent = [];
+    const now = Date.now(), list = d.unsent.filter(u => u[2] === kstDay(now) || u[2] === kstDay(now - 14 * 60000)); d.unsent = []; // 자정 뒤 15분까지는 서버가 어제 기록을 받는다
     if (!d.ranking) return;
     for (const u of list) try { await d.ranking.submit(d.name, ...u); } catch (e) { d.unsent.push(u); if (d.mode === 'dayend') { d.note = '전송 실패. [순위]를 눌러요'; d.dirty = true; } }
   }

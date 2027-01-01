@@ -75,7 +75,7 @@ async function boot() {
   let drag = null, touchSteer = 0, running = false;
   const release = () => { drag = null; touchSteer = 0; hold.gas.clear(); hold.brake.clear(); for (const k in keys) keys[k] = false; };
   addEventListener('keydown', e => {
-    if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+    if (running && (e.code.startsWith('Arrow') || e.code === 'Space')) e.preventDefault(); // 설정 창에서는 글 입력과 스크롤을 막지 않는다
     if (e.code === 'Escape' && !$('sheet').hidden) return open_(false);
     if (e.target === nameBox) return;
     if (e.code === 'Enter' && !$('intro').hidden && e.target !== $('start')) return $('start').click(); // 준비 전이면 단추가 꺼져 있어 눌리지 않는다
@@ -119,7 +119,7 @@ async function boot() {
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, e => hold[name].delete(e.pointerId));
   }
   $('horn').addEventListener('pointerdown', e => { e.preventDefault(); audio.play('horn', 0.7); });
-  addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('contextmenu', e => { if (e.target !== nameBox) e.preventDefault(); });
 
   function gamepad() {
     try {
@@ -187,13 +187,18 @@ async function boot() {
     a.href = URL.createObjectURL(blob); a.download = '막콜-저장-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say('파일로 내보냈어요.');
   });
   $('import').addEventListener('click', () => { if (D.mode !== 'title') return say('처음 화면에서 불러올 수 있어요.'); $('file').value = ''; $('file').click(); });
-  let undo = null;
+  let undo = null; // 처음 불러오기 직전의 내 저장
+  $('undo').addEventListener('click', () => {
+    if (!undo) return; if (D.mode !== 'title') return say('처음 화면에서 되돌릴 수 있어요.');
+    const u = JSON.parse(undo); undo = null; $('undo').hidden = true;
+    S.name = D.name = u.name; nameBox.value = u.name; D.setProgress(u.progress); S.progress = D.progress; save(); say(`되돌렸어요. 지갑 ${D.progress.wallet.toLocaleString('en-US')}원`);
+  });
   $('file').addEventListener('change', async () => {
     const f = $('file').files[0]; if (!f) return;
     if (f.size > 200000) return say('막콜 저장 파일이 아니에요.');
     try {
-      const j = JSON.parse(await f.text()); if (!j || j.game !== 'makcall' || !j.progress || typeof j.progress !== 'object') throw 0;
-      undo = undo || JSON.stringify(D.progress); try { localStorage.setItem(KEY + '.before', undo); } catch (e) { /* 무시 */ }
+      const j = JSON.parse(await f.text()); if (!j || j.game !== 'makcall' || !j.progress || !Number.isFinite(j.progress.wallet) || !j.progress.stats || typeof j.progress.stats !== 'object') throw 0;
+      undo = undo || JSON.stringify({ name: S.name, progress: D.progress }); $('undo').hidden = false; try { localStorage.setItem(KEY + '.before', undo); } catch (e) { /* 무시 */ }
       S.name = D.name = cleanName(j.name); nameBox.value = D.name; D.setProgress(j.progress); S.progress = D.progress; save(); say(`불러왔어요. 지갑 ${D.progress.wallet.toLocaleString('en-US')}원, 배달 ${D.progress.stats.count}건`);
     } catch (e) { say('막콜 저장 파일이 아니거나 망가졌어요. 지금 저장은 그대로예요.'); }
   });
