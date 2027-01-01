@@ -950,7 +950,7 @@ export function createGame(THREE, font, saved, renderer) {
     if (weather) w.rain = 0;
     if (weather === 'clear') Object.assign(w, { wet: z.wet * 0.6, cov: Math.max(z.cov, 0.52) });
     if (weather === 'rain') Object.assign(w, { rain: 1, far: z.far * 0.85, top: toward(z.top, [20, 26, 48], 0.5), hor: toward(z.hor, z.ni > 0.5 ? [44, 52, 80] : [120, 122, 138], 0.55), fog: toward(z.fog, z.ni > 0.5 ? [40, 48, 74] : [116, 118, 134], 0.55) });
-    if (weather === 'snow') Object.assign(w, { snow: 1, wet: 0.1, far: Math.min(z.far, 210), top: toward(z.top, [120, 128, 156], 0.45), hor: toward(z.hor, [186, 190, 208], 0.45), fog: toward(z.fog, [170, 176, 196], 0.5), si: z.si * 0.35, cov: 0.36, vol: 1 });
+    if (weather === 'snow') Object.assign(w, { snow: 1, wet: 0.1, far: Math.min(z.far, 210), top: toward(z.top, [120, 128, 156], 0.45), hor: toward(z.hor, [186, 190, 208], 0.45), fog: toward(z.fog, [170, 176, 196], 0.5), si: z.si * 0.35, am: z.am * mix(1, 0.72, z.ni), cov: 0.36, vol: 1 });
     if (weather === 'fog') { const g = toward(z.fog, [164, 166, 178], 0.45); Object.assign(w, { near: 4, far: 115, fog: g, hor: g, top: toward(z.top, g, 0.65), si: z.si * 0.25, cov: 0.34, vol: 1.6 }); }
     if (w.rain) Object.assign(w, { wet: 1, si: z.si * 0.15, cov: 0.32, vol: 1.1 });
     return w;
@@ -1009,7 +1009,7 @@ export function createGame(THREE, font, saved, renderer) {
     sun.target.position.set(cx, 0, cz); sun.position.set(cx, 0, cz).addScaledVector(sunDir, 130); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
     // 전조등
     const dx = Math.sin(yaw), dz = -Math.cos(yaw), on = clamp(cur.ni + cur.vol * 0.35, 0, 1);
-    fx.U.uHead.value.set(x0, 0.95, z0, on * 3.4); fx.U.uHeadD.value.set(dx, -0.075, dz).normalize();
+    fx.U.uHead.value.set(x0, 0.95, z0, on * 3.4 * (1 - 0.5 * cur.snow)); fx.U.uHeadD.value.set(dx, -0.075, dz).normalize();
     fx.headBeam.visible = on * cur.vol > 0.05; fx.headBeam.position.set(x0, 0.8, camera.position.z); fx.headBeam.rotation.set(0, Math.PI - yaw, 0); fx.headBeam.scale.set(2.6, 1.3, 20);
     fx.headBeam.material.uniforms.c.value.set(1, 0.93, 0.8).multiplyScalar(0.05 * on * cur.vol); fx.headBeam.material.uniforms.far.value = cur.far * 1.4;
   }
@@ -1084,7 +1084,7 @@ export function createGame(THREE, font, saved, renderer) {
     for (const ch of chunks.values()) for (const [x, y, z, col, size] of ch.lamps) { put(x, y, z + origin, col, size); lampList.push([x, y, z + origin]); }
     // 가까운 가로등은 길을 실제로 비추고, 안개·비·눈에는 빛줄기가 보인다
     lampList.sort((a, b) => Math.abs(a[2] - camZ + 16) - Math.abs(b[2] - camZ + 16));
-    const power = zoneAt(state.bike.s).z.key === 'tunnel' ? 2.6 : mix(0.15, 2.6, cur.ni);
+    const power = zoneAt(state.bike.s).z.key === 'tunnel' ? 2.6 : mix(0.15, 2.6, cur.ni) * (1 - 0.6 * cur.snow); // 흰 눈은 빛을 많이 되비춰, 그대로 두면 길이 하얗게 날아간다
     for (let i = 0; i < LAMPS; i++) { const l = lampList[i], v = fx.U.uLamp.value[i]; if (l) v.set(l[0], l[1], l[2], power); else v.set(0, -99, 0, 0); }
     const beams = fx.lampBeams; let m = 0;
     if (cur.vol > 0.1 && cur.ni > 0.15) for (const [x, y, z] of lampList) { if (m >= fx.LAMP_BEAMS) break; lampM.compose(hv.set(x, y, z), lampQ, hs.set(y * 0.5, y * 0.5, y)); beams.setMatrixAt(m++, lampM); }
@@ -1267,7 +1267,7 @@ export function createGame(THREE, font, saved, renderer) {
 
   function jumpZone() {
     const b = state.bike, z = zoneAt(b.s);
-    b.s += z.left - 30; b.inv = 2; b.psi = 0; b.d = 1.75;
+    b.s += z.left + 5; b.inv = 2; b.psi = 0; b.d = 1.75;
     resetTraffic(b.s); updateChunks(b.s, true);
   }
   function place(s) { // 점검·미리보기용: 원하는 거리에서 시작
