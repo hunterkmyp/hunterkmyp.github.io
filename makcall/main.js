@@ -1,14 +1,26 @@
 // 브라우저 진입점: 렌더러(renderer), 조작, 설정, 소리 연결
-import * as THREE from 'three';
+import * as THREE from './lib/three.module.min.js';
 import { createGame } from './game.js';
 import { createAudio } from './audio.js';
 import { HANDLING } from './ride.js';
-import { createRanking } from './ranking.js';
+import { createRanking, cleanName } from './ranking.js';
+import { loadProgress } from './progress.js';
+import { QUALITY, QUALITY_ORDER } from './gfx.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'makcall.drive.v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { /* 저장소가 없어도 동작 */ }
+
+// 저장값은 아는 항목만, 아는 값일 때만 받아들인다
+const CHOICES = { handling: Object.keys(HANDLING), auto: [true, false], shake: [true, false], traffic: [0, 1, 2], quality: QUALITY_ORDER, autoQ: [true, false], blur: [true, false], chunky: [true, false], music: [true, false], sfx: [true, false], fps: [true, false] };
+const touch = matchMedia('(pointer: coarse)').matches;
+function clean(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {}, out = { handling: 'normal', auto: true, shake: true, traffic: 1, quality: touch ? 'low' : 'high', autoQ: true, blur: true, chunky: false, music: true, sfx: true, fps: false };
+  for (const k in CHOICES) if (CHOICES[k].includes(r[k])) out[k] = r[k];
+  out.name = cleanName(r.name); out.progress = loadProgress(r.progress);
+  return out;
+}
 
 function fail(msg) { $('error').textContent = msg; $('error').hidden = false; $('start').disabled = true; }
 
@@ -22,28 +34,36 @@ async function boot() {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.autoClear = false;
 
-  const game = createGame(THREE, font, Object.assign({ music: true, sfx: true, fps: false }, saved));
+  const game = createGame(THREE, font, clean(saved), renderer);
   const S = game.settings;
   const D = game.delivery;
   D.setProgress(S.progress);
-  D.name = typeof S.name === 'string' && S.name ? S.name.slice(0, 8) : '라이더';
-  D.ranking = createRanking(window.MAKCALL_FIREBASE, (url, opt) => fetch(url, opt));
+  D.name = S.name;
+  D.ranking = createRanking(window.MAKCALL_FIREBASE, (url, opt) => fetch(url, opt), window.localStorage);
   const nameBox = $('name'); nameBox.value = D.name;
-  nameBox.addEventListener('input', () => { D.name = nameBox.value.trim().slice(0, 8) || '라이더'; S.name = D.name; save(); });
+  nameBox.addEventListener('input', () => { D.name = cleanName(nameBox.value); S.name = D.name; save(); });
   const audio = createAudio(S);
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 무시 */ } };
 
+  let scale = 1; // 자동 화질이 더 낮출 때 쓰는 배율
   function fit() {
-    const H = S.pixels, W = Math.round(Math.min(Math.max(H * innerWidth / innerHeight, H * 0.46), H * 2.1));
-    renderer.setPixelRatio(1);
-    renderer.setSize(W, H, false);
-    game.resize(W, H);
-    const k = Math.min(innerWidth / W, innerHeight / H);
-    canvas.style.width = Math.floor(W * k) + 'px';
-    canvas.style.height = Math.floor(H * k) + 'px';
+    const q = QUALITY[S.quality], dpr = Math.min(window.devicePixelRatio || 1, 2), aspect = Math.min(Math.max(innerWidth / innerHeight, 0.42), 2.4);
+    const cssH = Math.min(innerHeight, innerWidth / aspect);
+    const H = Math.round(S.chunky ? 480 : Math.max(360, Math.min(cssH * dpr, q.height) * scale)), W = Math.round(H * aspect);
+    renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+    // 글자판은 늘 세로 480칸 안팎으로 그린다. 정수배가 되면 글자가 또렷하다
+    const k = Math.max(1, Math.round(H / 480)), vh = H / k >= 430 && H / k <= 600 ? H / k : 480;
+    game.resize(Math.round(vh * aspect), Math.round(vh));
+    game.setQuality(W, H);
+    canvas.classList.toggle('chunky', S.chunky);
+    canvas.style.width = Math.floor(cssH * aspect) + 'px'; canvas.style.height = Math.floor(cssH) + 'px';
+    view = { w: Math.round(vh * aspect), h: Math.round(vh) };
+    $('quality-note').textContent = `${q.label} · ${W}×${H}`;
   }
+  let view = { w: 1, h: 1 };
   addEventListener('resize', fit);
   fit();
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); running = false; $('intro').hidden = false; $('sheet').hidden = true; fail('그래픽 장치가 멈췄어요. 새로 고침하면 이어서 할 수 있어요.'); });
 
   // ---------- 조작 ----------
   const keys = {}, hold = { gas: new Set(), brake: new Set() };
@@ -53,7 +73,7 @@ async function boot() {
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     if (e.target === nameBox) return;
     if (!running) return;
-    if (D.inMenu()) { if (!e.repeat) D.key(e.code); if (e.code === 'Escape') open_(true); return; }
+    if (D.inMenu()) { if (!e.repeat) { if (e.code !== 'Escape') D.key(e.code); else if (!D.back()) open_(true); handleEvents(); } return; }
     keys[e.code] = true;
     if (e.code === 'Space' && !e.repeat) audio.play('horn', 0.7);
     if (e.code === 'KeyM' && !e.repeat) { S.music = !S.music; audio.apply(); sync(); save(); }
@@ -68,7 +88,7 @@ async function boot() {
     if (D.inMenu()) { // 메뉴 화면: 화면 좌표를 내부 해상도 좌표로 바꿔 전달
       if (!running) return;
       const r = canvas.getBoundingClientRect();
-      game.tap((e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height);
+      game.tap((e.clientX - r.left) * view.w / r.width, (e.clientY - r.top) * view.h / r.height);
       handleEvents();
       return;
     }
@@ -99,6 +119,21 @@ async function boot() {
     } catch (e) { /* 막힌 환경에서는 건너뜀 */ }
     return { steer: 0 };
   }
+  // 게임패드로 메뉴 고르기: 방향 단추·왼쪽 스틱으로 옮기고 A로 누르고 B로 돌아간다. START는 설정
+  let was = {};
+  function padMenu() {
+    let p = null; try { for (const q of navigator.getGamepads ? navigator.getGamepads() : []) if (q) { p = q; break; } } catch (e) { return; }
+    if (!p) return;
+    const on = i => !!(p.buttons[i] && p.buttons[i].pressed), x = p.axes[0] || 0, y = p.axes[1] || 0, menu = running && D.inMenu();
+    const now = { ArrowUp: on(12) || y < -0.6, ArrowDown: on(13) || y > 0.6, ArrowLeft: on(14) || x < -0.6, ArrowRight: on(15) || x > 0.6, a: on(0), b: on(1), start: on(9), horn: on(3) };
+    const hit = k => now[k] && !was[k];
+    if (hit('start')) { if (!$('intro').hidden) $('start').click(); else open_($('sheet').hidden); }
+    else if (hit('a') && !$('intro').hidden) $('start').click();
+    else if (hit('b') && !$('sheet').hidden) open_(false);
+    else if (menu) { for (const k of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) if (hit(k)) D.key(k); if (hit('a')) D.key('Enter'); if (hit('b')) D.back(); handleEvents(); }
+    else if (hit('horn')) audio.play('horn', 0.7);
+    was = now;
+  }
   function input() {
     const pad = gamepad();
     const kb = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
@@ -122,7 +157,7 @@ async function boot() {
     const [k, v] = el.dataset.set.split(':');
     S[k] = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v;
     if (k === 'traffic') game.resetTraffic(game.state.bike.s);
-    if (k === 'pixels') fit();
+    if (k === 'quality' || k === 'chunky') { scale = 1; slow = 0; fit(); }
     audio.apply(); audio.play('click', 0.5); sync(); save();
   });
   function open_(on) { document.activeElement?.blur?.(); $('next').hidden = D.mode !== 'free'; $('home').hidden = D.mode === 'title'; $('sheet').hidden = !on; running = !on; release(); if (on) audio.play('click', 0.5); }
@@ -132,7 +167,32 @@ async function boot() {
   $('home').addEventListener('click', () => { D.home(); open_(false); });
   sync();
 
-  $('start').addEventListener('click', () => { audio.start(); $('intro').hidden = true; running = true; });
+  // ---------- 저장 백업 ----------
+  const say = t => { $('backup-note').textContent = t; };
+  $('export').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify({ game: 'makcall', version: 1, name: D.name, progress: D.progress }, null, 1)], { type: 'application/json' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = '막콜-저장-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say('파일로 내보냈어요.');
+  });
+  $('import').addEventListener('click', () => { if (D.mode !== 'title') return say('처음 화면에서 불러올 수 있어요.'); $('file').value = ''; $('file').click(); });
+  let undo = null;
+  $('file').addEventListener('change', async () => {
+    const f = $('file').files[0]; if (!f) return;
+    if (f.size > 200000) return say('막콜 저장 파일이 아니에요.');
+    try {
+      const j = JSON.parse(await f.text()); if (!j || j.game !== 'makcall' || !j.progress || typeof j.progress !== 'object') throw 0;
+      undo = undo || JSON.stringify(D.progress); try { localStorage.setItem(KEY + '.before', undo); } catch (e) { /* 무시 */ }
+      S.name = D.name = cleanName(j.name); nameBox.value = D.name; D.setProgress(j.progress); S.progress = D.progress; save(); say(`불러왔어요. 지갑 ${D.progress.wallet.toLocaleString('en-US')}원, 배달 ${D.progress.stats.count}건`);
+    } catch (e) { say('막콜 저장 파일이 아니거나 망가졌어요. 지금 저장은 그대로예요.'); }
+  });
+  const fullscreen = on => { try { const el = document.documentElement; const p = on ? el.requestFullscreen && el.requestFullscreen({ navigationUI: 'hide' }) : document.exitFullscreen && document.exitFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 지원하지 않는 기기 */ } };
+  // 아이폰 브라우저는 웹 게임의 전체 화면을 지원하지 않아, 홈 화면에 추가하는 방법을 알려 준다
+  $('ios').hidden = !(/iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone);
+  $('full').hidden = !document.documentElement.requestFullscreen;
+  $('full').addEventListener('click', () => fullscreen(!document.fullscreenElement));
+
+  $('start').addEventListener('click', () => { audio.start(); if (touch) fullscreen(true); $('intro').hidden = true; running = true; last = performance.now(); });
+  // 구역마다 쓰는 그래픽 준비를 시작 전에 끝내, 달리다가 처음 들어갈 때 멈칫하지 않게 한다
+  for (const at of [1500, 2500, 3700, 20]) { game.place(at); game.update(0, { steer: 0 }); game.draw(0.016); await new Promise(r => setTimeout(r, 0)); }
   $('start').disabled = false;
   $('start').textContent = '시동 걸기';
 
@@ -147,25 +207,30 @@ async function boot() {
     }
     game.events.length = 0;
   }
-  let last = performance.now(), acc = 0, frames = 0;
+  let last = performance.now(), acc = 0, frames = 0, slow = 0, settle = last + 6000;
   function loop(now) {
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+    const real = Math.min(2, Math.max(0, (now - last) / 1000)), dt = Math.min(0.05, real); last = now;
+    padMenu();
     if (running) {
       const i = input();
       game.update(dt, i);
       handleEvents();
-      audio.frame(game.state.bike, game.zoneAt(game.state.bike.s).z, i.brake, !D.inMenu());
+      audio.frame(game.state.bike, game.zoneAt(game.state.bike.s).z, i.brake, !D.inMenu(), game.cur.rain);
       if (D.inMenu() && (drag || hold.gas.size || hold.brake.size)) release();
-    } else if (!$('intro').hidden) game.update(0, { steer: 0 });
+    } else if (!$('intro').hidden) game.update(dt, { steer: 0 });
     $('pad').hidden = !(running && !D.inMenu());
-    renderer.clear();
-    renderer.render(game.scene, game.camera);
-    renderer.clearDepth();
-    renderer.render(game.overlay, game.overlayCamera);
-    acc += dt; frames++;
-    if (acc > 0.5) { $('fps').textContent = Math.round(frames / acc) + ' FPS'; acc = 0; frames = 0; }
+    game.draw(dt);
+    acc += real; frames++;
+    if (acc > 0.5) {
+      const fps = frames / acc; if (S.fps) $('fps').textContent = `${Math.round(fps)} FPS · ${QUALITY[S.quality].label} ${canvas.width}×${canvas.height}`;
+      // 3초 넘게 초당 40장이 안 되면 화질을 한 단계씩 낮춘다
+      slow = S.autoQ && running && !document.hidden && now > settle ? (fps < 40 ? slow + acc : Math.max(0, slow - acc)) : 0;
+      if (slow > 3) { slow = 0; settle = now + 3000; const i = QUALITY_ORDER.indexOf(S.quality); if (i > 0) S.quality = QUALITY_ORDER[i - 1]; else scale = Math.max(0.55, scale - 0.15); fit(); sync(); save(); }
+      acc = 0; frames = 0;
+    }
     requestAnimationFrame(loop);
   }
+  if (new URLSearchParams(location.search).has('test') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__mk = { game, D, S, THREE, fit, renderer, setRunning: v => { running = v; } }; // 자동 시험용(내 PC에서만)
   window.claude?.hot?.snapshot?.(() => ({ shift: D.shift }));
   const resume = data => { if (data && data.shift) D.shift = data.shift; requestAnimationFrame(loop); };
   if (window.claude?.hot?.ready) window.claude.hot.ready(resume); else resume(window.claude?.hot?.data);

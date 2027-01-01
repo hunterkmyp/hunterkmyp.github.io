@@ -49,7 +49,7 @@ export function createAudio(settings) {
     sfxBus.gain.value = settings.sfx ? 0.9 : 0;
     musicBus.gain.value = settings.music ? 0.5 : 0;
   }
-  function frame(bike, zone, braking, riding = true) {
+  function frame(bike, zone, braking, riding = true, raining = 0) {
     if (!ac) return;
     const t = ac.currentTime;
     if (engine) {
@@ -59,7 +59,7 @@ export function createAudio(settings) {
     const v = riding ? bike.v / 48 : 0;
     wind.gain.gain.setTargetAtTime(v * v * 0.55 + bike.scrape * 0.6, t, 0.1);
     wind.f.frequency.setTargetAtTime(350 + v * 900 + bike.scrape * 1500, t, 0.1);
-    if (rain) rain.gain.gain.setTargetAtTime(riding && zone.rain ? 0.32 : 0, t, 0.4);
+    if (rain) rain.gain.gain.setTargetAtTime(riding ? raining * 0.32 : 0, t, 0.4);
     wet.gain.setTargetAtTime(riding && zone.key === 'tunnel' ? 0.5 : 0, t, 0.3);
     wantMusic = 'bgm_' + (riding ? zone.bgm : 'dusk');
     if (wantMusic !== musicName && buffers[wantMusic]) {

@@ -1,0 +1,24 @@
+html,body{margin:0;height:100%;background:#05050a;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  font:15px/1.5 system-ui,"Malgun Gothic",sans-serif;color:#eef0f8}
+body{display:flex;align-items:center;justify-content:center}
+#screen{display:block;touch-action:none} #screen.chunky{image-rendering:pixelated}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:2px solid #ffe85a;outline-offset:2px}
+[hidden]{display:none!important}
+.pad{position:fixed;background:rgba(16,16,28,.5);border:1px solid rgba(255,255,255,.3);border-radius:50%;width:64px;height:64px;font-weight:700}
+.pad:active{background:rgba(236,112,44,.75)}
+#gas{right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom))} #brake{left:calc(12px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom))} #horn{right:12px;top:150px;width:52px;height:52px;font-size:12px}
+@media (hover:hover) and (pointer:fine){ #pad{display:none} }
+#gear{position:fixed;right:12px;top:100px;background:rgba(16,16,28,.55);border-radius:8px;padding:5px 12px;font-size:13px}
+#fps{position:fixed;left:8px;bottom:4px;font-size:12px;opacity:.8}
+.cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,6,16,.66);padding:16px}
+.card{background:#14162a;border:1px solid #343a66;border-radius:14px;padding:18px 20px;width:min(340px,100%);max-height:92vh;overflow:auto;touch-action:pan-y}
+h1{margin:0;font-size:34px;color:#ffe85a;letter-spacing:2px} h2{margin:0 0 6px;font-size:18px}
+p{margin:8px 0} .dim{color:#aab0d0;font-size:13px}
+.row{display:flex;gap:6px;margin:4px 0 10px} .row button{flex:1;background:#272b4c;border-radius:8px;padding:7px 4px;font-size:13px}
+.row button.on{background:#ec702c;font-weight:700}
+.big{width:100%;background:#ec702c;border-radius:10px;padding:11px;font-weight:700;font-size:17px;margin-top:8px}
+.big.alt{background:#343a66} .big:disabled{opacity:.5}
+#error{color:#ff9a8a}
+#name{flex:1;font:inherit;color:inherit;background:#272b4c;border:1px solid #4a5080;border-radius:8px;padding:7px 10px;-webkit-user-select:text;user-select:text}
+#backup-note{min-height:20px}

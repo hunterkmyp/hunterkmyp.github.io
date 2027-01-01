@@ -40,7 +40,7 @@ export function createCity({ THREE, builder, scene, mat, hash }) {
     body.box(0, 1.45, 0, 0.28, 0.3, 0.26, [232, 196, 168]);
     body.box(0, 1.68, 0, 0.32, 0.1, 0.3, [40, 32, 34]);
     if (umbrella) { body.box(0, 1.8, 0, 0.04, 0.34, 0.04, [60, 60, 70]); body.box(0, 2.12, 0, 1.1, 0.08, 1.1, coat); body.box(0, 2.2, 0, 0.6, 0.08, 0.6, coat); }
-    g.add(new THREE.Mesh(body.geometry(), mat.solid));
+    { const m = new THREE.Mesh(body.geometry(), mat.solid); m.castShadow = true; g.add(m); }
     for (const x of [-0.12, 0.12]) {
       const leg = builder(); leg.box(0, -0.75, 0, 0.17, 0.75, 0.2, [46, 46, 62]);
       const m = new THREE.Mesh(leg.geometry(), mat.solid); m.position.set(x, 0.75, 0); g.add(m);
@@ -49,13 +49,21 @@ export function createCity({ THREE, builder, scene, mat, hash }) {
   }
   function walk(g, phase) { g.children[1].rotation.x = Math.sin(phase) * 0.6; g.children[2].rotation.x = -Math.sin(phase) * 0.6; }
 
+  function wheelAt(b, x, z) { // 옆을 보는 둥근 바퀴
+    const p = (i, w, r) => [x + Math.cos(i / 12 * Math.PI * 2) * r, 0.32 + Math.sin(i / 12 * Math.PI * 2) * r, z + w];
+    for (let i = 0; i < 12; i++) { b.quad(p(i, -0.12, 0.32), p(i, 0.12, 0.32), p(i + 1, 0.12, 0.32), p(i + 1, -0.12, 0.32), [18, 18, 22]); for (const w of [-0.12, 0.12]) { b.tri(p(i, w, 0.32), p(i + 1, w, 0.32), [x, 0.32, z + w], [18, 18, 22]); b.tri(p(i, w * 1.05, 0.19), p(i + 1, w * 1.05, 0.19), [x, 0.32, z + w * 1.05], [130, 134, 144]); } }
+  }
   function crossCar(i) {
     const b = builder(), glow = builder();
     const c = [[230, 230, 236], [60, 66, 90], [190, 50, 50], [240, 190, 50]][i % 4];
-    b.box(0, 0.35, 0, 4.4, 0.7, 1.9, c); b.box(-0.2, 1.05, 0, 2.3, 0.55, 1.7, b.shade(c, 0.9));
-    for (const x of [-1.4, 1.4]) b.box(x, 0, 0, 0.7, 0.6, 2.0, [20, 20, 26]);
+    b.box(0, 0.3, 0, 4.4, 0.62, 1.9, c); b.box(-0.2, 1.4, 0, 1.7, 0.08, 1.4, c);
+    const glass = builder(), q = (x0, x1, t0, t1, z) => glass.quad([x0, 0.92, z * 0.85], [x1, 0.92, z * 0.85], [t1, 1.42, z * 0.7], [t0, 1.42, z * 0.7], [34, 44, 62]);
+    q(-1.6, 1.3, -1.05, 0.65, 1); q(-1.6, 1.3, -1.05, 0.65, -1);
+    for (const [x, t] of [[-1.6, -1.05], [1.3, 0.65]]) glass.quad([x, 0.92, -0.85], [x, 0.92, 0.85], [t, 1.42, 0.7], [t, 1.42, -0.7], [34, 44, 62]);
+    for (const x of [-1.4, 1.4]) for (const z of [-0.9, 0.9]) wheelAt(b, x, z);
     glow.box(2.21, 0.7, 0, 0.04, 0.18, 1.3, [255, 240, 200]); glow.box(-2.21, 0.7, 0, 0.04, 0.18, 1.3, [255, 50, 40]);
-    const g = new THREE.Group(); g.add(new THREE.Mesh(b.geometry(), mat.solid)); g.add(new THREE.Mesh(glow.geometry(), mat.glow));
+    const g = new THREE.Group(), body = new THREE.Mesh(b.geometry(), mat.paint); body.castShadow = true;
+    g.add(body, new THREE.Mesh(glow.geometry(), mat.glow), new THREE.Mesh(glass.geometry(), mat.glass)); g.userData.size = [2.45, 0.9, 1.2];
     return g;
   }
 
@@ -70,7 +78,7 @@ export function createCity({ THREE, builder, scene, mat, hash }) {
     poles.box(at(zs), 6.3, -zs, 17.4, 0.22, 0.22, [70, 74, 92]);
     poles.box(at(zs) + 3.5, 5.3, -zs, 2.7, 0.95, 0.3, [24, 26, 34]);
     poles.box(at(zs) - 3.5, 5.3, -zs, 2.7, 0.95, 0.3, [24, 26, 34]);
-    group.add(new THREE.Mesh(poles.geometry(), mat.glow));
+    { const m = new THREE.Mesh(poles.geometry(), mat.solid); m.castShadow = true; group.add(m); }
     const lamps = {};
     for (const [name, dx] of [['red', -0.85], ['yellow', 0], ['green', 0.85]]) {
       const b = builder();
@@ -93,7 +101,7 @@ export function createCity({ THREE, builder, scene, mat, hash }) {
   }
   function dispose(c) {
     scene.remove(c.group);
-    c.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material !== mat.solid && o.material !== mat.glow) o.material.dispose(); } });
+    c.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material.isMeshBasicMaterial && o.material !== mat.glow) o.material.dispose(); } });
   }
   function clear() { for (const c of active.values()) dispose(c); active.clear(); }
 
@@ -106,7 +114,7 @@ export function createCity({ THREE, builder, scene, mat, hash }) {
       const sig = signalAt(c.s, t);
       if (sig.color !== c.color) {
         c.color = sig.color;
-        for (const k of ['red', 'yellow', 'green']) { const v = LIT[k], f = k === sig.color ? 1 : 0.16; c.lamps[k].material.color.setRGB(v[0] / 255 * f, v[1] / 255 * f, v[2] / 255 * f); }
+        for (const k of ['red', 'yellow', 'green']) { const v = LIT[k], f = k === sig.color ? 4 : 0.05; c.lamps[k].material.color.setRGB((v[0] / 255) ** 2.2 * f, (v[1] / 255) ** 2.2 * f, (v[2] / 255) ** 2.2 * f); }
         if (sig.color === 'red') { for (const p of c.peds) p.hit = false; for (const car of c.cars) car.hit = false; }
       }
       const x0 = centerX(c.s);

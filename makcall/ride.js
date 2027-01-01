@@ -11,7 +11,7 @@ export const HANDLING = {
 // 기어별 최고속(km/h)과 가속도(m/s²)
 export const GEARS = [[48, 9.0], [80, 7.6], [108, 6.2], [134, 5.0], [156, 4.0], [176, 3.2]];
 export const CRUISE = 100 / 3.6;
-export const ALLEY = 100000, ALLEY_EDGE = 3.7; // 아파트 단지 골목이 시작하는 가상의 거리
+export const ALLEY = 1e7, ALLEY_EDGE = 3.7; // 아파트 단지 골목이 시작하는 가상의 거리
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -29,7 +29,7 @@ export function newBike() {
 export function stepBike(b, dt, input, opts) {
   const base = HANDLING[opts.handling] || HANDLING.normal;
   const grip = opts.grip || 1; // 비·눈에서는 제동이 약해지고 조향 반응이 늦어진다
-  const h = { lat: base.lat, tau: base.tau / (grip * grip), maxLean: base.maxLean };
+  const h = { lat: base.lat * (opts.turn || 1), tau: base.tau / (grip * grip), maxLean: base.maxLean };
   const edge = opts.edge || EDGE, limit = opts.limit || Infinity;
   const events = [];
   // 1) 속도와 기어
@@ -40,7 +40,7 @@ export function stepBike(b, dt, input, opts) {
   b.gear = gear;
   b.shift = Math.max(0, b.shift - dt);
   const [vmax, acc] = GEARS[gear];
-  const top = GEARS[GEARS.length - 1][0] / 3.6;
+  const top = GEARS[GEARS.length - 1][0] / 3.6 * (opts.top || 1);
   let a;
   if (input.brake) a = -15 * grip * (opts.brake || 1);
   else if (input.gas) a = b.shift > 0 ? 0 : acc * (1 - Math.pow(clamp(b.v / top, 0, 1), 3)) * (kmh > vmax ? 0.2 : 1);

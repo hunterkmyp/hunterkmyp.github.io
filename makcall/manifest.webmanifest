@@ -1,6 +1,6 @@
 {
- "name": "막콜 주행",
- "short_name": "막콜 주행",
+ "name": "막콜",
+ "short_name": "막콜",
  "lang": "ko",
  "start_url": "./",
  "scope": "./",

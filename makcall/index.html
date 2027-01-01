@@ -2,38 +2,17 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>막콜 주행</title>
-<meta name="claude:search" content="막콜은 저해상도 로우폴리 1인칭 오토바이 배달 게임입니다. 콜을 골라 픽업 번호를 맞추고, 차 사이를 달려 문 앞까지 배달한 뒤 정산합니다. 키보드, 터치, 게임패드로 조작합니다.">
-<style>
-  html,body{margin:0;height:100%;background:#05050a;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
-    font:15px/1.5 system-ui,"Malgun Gothic",sans-serif;color:#eef0f8}
-  body{display:flex;align-items:center;justify-content:center}
-  #screen{image-rendering:pixelated;display:block;touch-action:none}
-  button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
-  button:focus-visible{outline:2px solid #ffe85a;outline-offset:2px}
-  [hidden]{display:none!important}
-  .pad{position:fixed;background:rgba(16,16,28,.5);border:1px solid rgba(255,255,255,.3);border-radius:50%;width:64px;height:64px;font-weight:700}
-  .pad:active{background:rgba(236,112,44,.75)}
-  #gas{right:12px;bottom:14px} #brake{left:12px;bottom:14px} #horn{right:12px;top:150px;width:52px;height:52px;font-size:12px}
-  @media (hover:hover) and (pointer:fine){ #pad{display:none} }
-  #gear{position:fixed;right:12px;top:100px;background:rgba(16,16,28,.55);border-radius:8px;padding:5px 12px;font-size:13px}
-  #fps{position:fixed;left:8px;bottom:4px;font-size:12px;opacity:.8}
-  .cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,6,16,.66);padding:16px}
-  .card{background:#14162a;border:1px solid #343a66;border-radius:14px;padding:18px 20px;width:min(340px,100%);max-height:92vh;overflow:auto;touch-action:pan-y}
-  h1{margin:0;font-size:34px;color:#ffe85a;letter-spacing:2px} h2{margin:0 0 6px;font-size:18px}
-  p{margin:8px 0} .dim{color:#aab0d0;font-size:13px}
-  .row{display:flex;gap:6px;margin:4px 0 10px} .row button{flex:1;background:#272b4c;border-radius:8px;padding:7px 4px;font-size:13px}
-  .row button.on{background:#ec702c;font-weight:700}
-  .big{width:100%;background:#ec702c;border-radius:10px;padding:11px;font-weight:700;font-size:17px;margin-top:8px}
-  .big.alt{background:#343a66} .big:disabled{opacity:.5}
-  #error{color:#ff9a8a}
-  #name{flex:1;font:inherit;color:inherit;background:#272b4c;border:1px solid #4a5080;border-radius:8px;padding:7px 10px;-webkit-user-select:text;user-select:text}
-</style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; manifest-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>막콜</title>
+<meta name="claude:search" content="막콜은 로우폴리 1인칭 오토바이 배달 게임입니다. 콜을 골라 픽업 번호를 맞추고, 차 사이를 달려 문 앞까지 배달한 뒤 정산합니다. 키보드, 터치, 게임패드로 조작합니다.">
+<link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#05050a">
 </head>
 <body>
 <canvas id="screen" aria-label="주행 화면"></canvas>
@@ -49,7 +28,8 @@
   <div class="card">
     <h1>막콜</h1>
     <p>콜을 받고, 봉투를 챙겨, 문 앞까지 배달하세요. 차 사이를 가깝게 지나면 위험수당이 쌓여요.</p>
-    <p class="dim">PC: ← → 조향, ↑ 가속, ↓ 제동, 스페이스 경적<br>휴대폰: 화면을 누른 채 좌우로 끌어 조향, 아래 버튼으로 가속·제동</p>
+    <p class="dim">PC: ← → 조향, ↑ 가속, ↓ 제동, 스페이스 경적. 메뉴는 방향키와 Enter<br>휴대폰: 화면을 누른 채 좌우로 끌어 조향, 아래 버튼으로 가속·제동</p>
+    <p class="dim" id="ios" hidden>아이폰: 공유 버튼 → "홈 화면에 추가"로 열면 전체 화면으로 할 수 있어요.</p>
     <p id="error" hidden></p>
     <button class="big" id="start" type="button" disabled>불러오는 중</button>
   </div>
@@ -68,14 +48,25 @@
     <div class="row"><button type="button" data-set="shake:true">켜기</button><button type="button" data-set="shake:false">끄기</button></div>
     <div>차량 수</div>
     <div class="row"><button type="button" data-set="traffic:0">적게</button><button type="button" data-set="traffic:1">보통</button><button type="button" data-set="traffic:2">많게</button></div>
-    <div>픽셀 크기</div>
-    <div class="row"><button type="button" data-set="pixels:360">굵게</button><button type="button" data-set="pixels:480">보통</button><button type="button" data-set="pixels:720">곱게</button></div>
+    <div>화질 <span class="dim" id="quality-note"></span></div>
+    <div class="row"><button type="button" data-set="quality:low">가볍게</button><button type="button" data-set="quality:high">선명</button><button type="button" data-set="quality:ultra">최고</button></div>
+    <div>느리면 화질 자동으로 낮추기</div>
+    <div class="row"><button type="button" data-set="autoQ:true">켜기</button><button type="button" data-set="autoQ:false">끄기</button></div>
+    <div>속도 번짐</div>
+    <div class="row"><button type="button" data-set="blur:true">켜기</button><button type="button" data-set="blur:false">끄기</button></div>
+    <div>굵은 픽셀 (옛날 게임 느낌)</div>
+    <div class="row"><button type="button" data-set="chunky:true">켜기</button><button type="button" data-set="chunky:false">끄기</button></div>
     <div>음악</div>
     <div class="row"><button type="button" data-set="music:true">켜기</button><button type="button" data-set="music:false">끄기</button></div>
     <div>효과음</div>
     <div class="row"><button type="button" data-set="sfx:true">켜기</button><button type="button" data-set="sfx:false">끄기</button></div>
     <div>속도 표시(FPS)</div>
     <div class="row"><button type="button" data-set="fps:true">켜기</button><button type="button" data-set="fps:false">끄기</button></div>
+    <div>저장 백업 <span class="dim">파일로 옮기거나 되살리기</span></div>
+    <div class="row"><button type="button" id="export">내보내기</button><button type="button" id="import">불러오기</button></div>
+    <div class="dim" id="backup-note" role="status"></div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <button class="big alt" id="full" type="button">전체 화면</button>
     <button class="big alt" id="next" type="button">다음 구역으로 넘어가기</button>
     <button class="big alt" id="home" type="button" hidden>처음 화면으로</button>
     <button class="big" id="resume" type="button">닫기</button>
