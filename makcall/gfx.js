@@ -91,7 +91,7 @@ export function createGfx(T, renderer) {
     road: inject(std({ roughness: 0.9 }), 'road', {
       vh: 'attribute vec2 aR; varying vec2 vR;\n', vb: 'vR = aR;', fh: 'varying vec2 vR;\n',
       color: `vec2 ap = vWP.xz; float aa = NX(ap / 41.).r, ab = NX(ap / 9.7 + .21).r, ac = NX(ap / 1.9).g, ad2 = NX(ap / .63).g, near = clamp(1. - length(vViewPosition) / 45., 0., 1.);
-        float lc = mod(vR.x + 7., 3.5) - 1.75, trk = exp(-pow((abs(lc) - .78) / .27, 2.)) * step(abs(vR.x), 7.);
+        float lc = mod(vR.x + 7., 3.5) - 1.75, tq = (abs(lc) - .78) / .27, trk = exp(-tq * tq) * step(abs(vR.x), 7.);
         vec3 asp = diffuseColor.rgb * (.62 + .42 * aa + .34 * ab) * (1. + (ac - .5) * .35 + (ad2 - .5) * .8 * near) * (1. - .16 * trk) * (1. - .16 * exp(-lc * lc * 9.) * smoothstep(.35, .75, ab));
         asp *= 1. - .5 * smoothstep(.962, .985, NX(ap / 23. + .5).b) * smoothstep(.5, .66, aa) * near;
         float pud = smoothstep(.44, .62, aa * .55 + ab * .45), wetA = uWet * mix(.45, 1., pud) * (1. - uSnow);
@@ -239,7 +239,7 @@ export function createGfx(T, renderer) {
     side: T.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false, uniforms: skyU,
     vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: NOI + `varying vec3 vD; uniform sampler2D uC; uniform vec3 uTop, uHor, uSun, uS; uniform float uNight, uCov, uStar, uT, uDisc;
-      void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.), day = 1. - uNight, clr = smoothstep(.36, .5, uCov);
+      void main(){ vec3 d = normalize(vD); float h = clamp(d.y, 0., 1.), day = 1. - uNight, clr = smoothstep(.36, .5, uCov);
         vec3 c = mix(uHor, uTop, 1. - pow(1. - h, 3.4)); float s = max(dot(d, uS), 0.);
         c += uSun * day * clr * (pow(s, 6.) * .16 * (1. - h) + pow(s, 48.) * .3 + pow(s, 400.) * .7);
         c += vec3(.5, .24, .12) * uNight * pow(1. - h, 9.) * .1;
@@ -274,6 +274,7 @@ export function createGfx(T, renderer) {
         gl_FragColor = vec4(uCol * (1. - .1 * abs(vNo.x)) + vec3(1., .66, .34) * win * on * mix(.1, .75, uNight), 1.); }`,
   });
 
+  // 테두리에서는 vT가 1을 살짝 넘는다(MSAA). 음수를 거듭제곱하면 점이 깨지므로 0에서 막는다
   // ---------- 빛줄기: 전조등과 가로등. 안개·비·눈일수록 진하다 ----------
   const beamG = new T.CylinderGeometry(1, 0.06, 1, 24, 1, true); beamG.translate(0, 0.5, 0); beamG.rotateX(Math.PI / 2);
   const beamMat = () => new T.ShaderMaterial({
@@ -283,7 +284,7 @@ export function createGfx(T, renderer) {
       p = instanceMatrix * p; c0 = instanceMatrix * c0;
       #endif
       vW = p.xyz; p = modelViewMatrix * p; vP = p.xyz; vC = p.xyz - (modelViewMatrix * c0).xyz; gl_Position = projectionMatrix * p; }`,
-    fragmentShader: `varying float vT; varying vec3 vP, vC, vW; uniform vec3 c; uniform float far, uT; uniform sampler2D uN; void main(){ float e = abs(dot(normalize(vC), normalize(vP))), a = pow(e, 2.2) * pow(1. - vT, 1.5) * smoothstep(0., .04, vT) * smoothstep(.5, 3., -vP.z) * (1. - smoothstep(far * .4, far, -vP.z));
+    fragmentShader: `varying float vT; varying vec3 vP, vC, vW; uniform vec3 c; uniform float far, uT; uniform sampler2D uN; void main(){ float e = abs(dot(normalize(vC), normalize(vP))), a = pow(e, 2.2) * pow(max(1. - vT, 0.), 1.5) * smoothstep(0., .04, vT) * smoothstep(.5, 3., -vP.z) * (1. - smoothstep(far * .4, far, -vP.z));
       a *= .6 + .8 * texture2D(uN, vec2(vW.x + vW.z, vW.y * 1.4 - uT * .5) * .05).r; gl_FragColor = vec4(c * a, 1.); }`,
   });
   const LAMP_BEAMS = 40;
