@@ -868,7 +868,8 @@ export function createGame(THREE, font, saved, renderer) {
     state.shake = Math.max(state.shake, 0.6); pop(msg, [255, 170, 90]); emit('spill');
   }
   function collide(msg) {
-    state.crashes++; state.flash = 0.55; state.shake = 1; state.combo = 0; state.pot = 0;
+    state.crashes++; state.flash = 0.55; state.shake = 1; state.combo = 0;
+    if (!(delivery.mode === 'drive' && delivery.job.phase === 'alley')) state.pot = 0; // 도착 골목에서는 위험수당이 이미 확정됐다
     if (delivery.mode === 'drive') { delivery.crashes++; delivery.food = Math.max(0, delivery.food - 16 * delivery.job.fragile * boxGuard()); }
     pop(msg, [255, 100, 90]); emit('crash');
   }
@@ -900,7 +901,7 @@ export function createGame(THREE, font, saved, renderer) {
     }
     if (j.phase === 'short') { if (b.s >= ALLEY + SHORT_LEN) leaveShort(j); return; }
     if (b.v < 0.8 && Math.abs(b.s - goal) < 6) delivery.arrive({ off: Math.abs(b.s - goal) });
-    else if (b.s - goal > 14) { b.s = goal - 36; b.v = 3; delivery.time -= 2; pop('지나쳤어요! 다시', [255, 220, 110]); }
+    else if (b.s - goal > 14) { b.s = goal - 36; b.d = clamp(b.d, -0.8, 0.8); b.v = 3; b.inv = Math.max(b.inv, 1.5); delivery.time -= 2; pop('지나쳤어요! 다시', [255, 220, 110]); }
   }
   const menuGeo = new THREE.BufferGeometry();
   menuGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0], 3));
@@ -1164,9 +1165,10 @@ export function createGame(THREE, font, saved, renderer) {
     if (tip && !(delivery.countdown > 0)) { hud.rect(W / 2 - 108, 152, 216, 42, [20, 60, 50], 215); tip.forEach((t, i) => hud.text(t, W / 2, 155 + i * 19, i ? [214, 240, 226] : [255, 240, 150], 1, 1)); }
     const warn = light && light.dist < 85 && light.color !== 'green' ? light : null;
     if (warn) hud.text(warn.color === 'red' ? '빨간불! 멈춰요' : '노란불, 속도 줄여요', W / 2, 132, warn.color === 'red' ? [255, 110, 96] : [255, 214, 80], 1, 1);
-    if (state.wrong > 1.5 && !warn) hud.text(`중앙선을 넘었어요 ${Math.ceil(5 - state.wrong)}`, W / 2, 132, [255, 110, 96], 1, 1);
+    const over = state.wrong > 1.5 && !warn; // 가운데 안내는 급한 것 하나만
+    if (over) hud.text(`중앙선을 넘었어요 ${Math.ceil(5 - state.wrong)}`, W / 2, 132, [255, 110, 96], 1, 1);
     const toFork = job && job.phase === 'road' && forkS ? forkS - b.s : -1;
-    if (toFork > 0 && toFork < 130 && !warn) hud.text(b.d > 3.5 ? '지름길로 들어가요 →' : '오른쪽 끝 차로 = 지름길', W / 2, 132, [210, 180, 255], 1, 1);
+    const forkTip = toFork > 0 && toFork < 130 && !warn && !over; if (forkTip) hud.text(b.d > 3.5 ? '지름길로 들어가요 →' : '오른쪽 끝 차로 = 지름길', W / 2, 132, [210, 180, 255], 1, 1);
     if (job && job.phase === 'short') hud.text('장애물 조심!', W / 2, 108, [210, 180, 255], 1, 1);
     else if (job && job.phase === 'alley') {
       const left = ALLEY + dongAt(job.building) - b.s;
@@ -1178,7 +1180,7 @@ export function createGame(THREE, font, saved, renderer) {
       else if (cam !== undefined) hud.text('단속 ' + job.limit + ' 이하로!', W / 2, 112, [255, 150, 120], 1, 1);
       else if (left < 180) hud.text('곧 ' + KINDS[job.kind].name, W / 2, 112, [130, 240, 170], 1, 1);
       else if (gone < 110 && !tip) hud.text('차 옆을 스치면 수당', W / 2, 112, [255, 255, 255], 1, 1);
-    } else if (z.into < 140 && state.t > 1) hud.text(z.z.name, W / 2, 112, [255, 255, 255], 2, 1);
+    } else if (z.into < 140 && state.t > 1 && !warn && !over) hud.text(z.z.name, W / 2, 112, [255, 255, 255], 2, 1);
     hud.flush();
   }
 

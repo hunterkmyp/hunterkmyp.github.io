@@ -76,7 +76,9 @@ async function boot() {
   const release = () => { drag = null; touchSteer = 0; hold.gas.clear(); hold.brake.clear(); for (const k in keys) keys[k] = false; };
   addEventListener('keydown', e => {
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+    if (e.code === 'Escape' && !$('sheet').hidden) return open_(false);
     if (e.target === nameBox) return;
+    if (e.code === 'Enter' && !$('intro').hidden && e.target !== $('start')) return $('start').click(); // 준비 전이면 단추가 꺼져 있어 눌리지 않는다
     if (!running) return;
     if (D.inMenu()) { if (!e.repeat) { if (e.code !== 'Escape') D.key(e.code); else if (!D.back()) open_(true); handleEvents(); } return; }
     keys[e.code] = true;
@@ -239,7 +241,7 @@ async function boot() {
       handleEvents();
       audio.frame(game.state.bike, game.zoneAt(game.state.bike.s).z, i.brake, !D.inMenu(), game.cur.rain);
       if (D.inMenu() && (drag || hold.gas.size || hold.brake.size)) release();
-    } else if (!$('intro').hidden) game.update(dt, { steer: 0 });
+    } else { audio.hush(); if (!$('intro').hidden) game.update(dt, { steer: 0 }); }
     $('pad').hidden = !(running && !D.inMenu()); $('gear').hidden = D.inMenu() && D.mode !== 'title'; document.body.classList.toggle('home', D.mode === 'title'); // 다른 메뉴에서는 단추를 가리지 않게 숨긴다
     game.draw(dt);
     acc += real; frames++;

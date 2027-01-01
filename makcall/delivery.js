@@ -5,7 +5,7 @@ import { GUESTS, LINES } from './guests.js';
 
 export const MENU_W = 222, MENU_H = 480, WIDE_W = 452, WIDE_H = 240; // 세로 화면용 한 칸, 가로 화면용 두 칸
 // 가로 화면 배치표: 세로 화면에서 그린 위치를 [위, 아래, 옮길 x, 옮길 y]로 옮긴다. 표에 없는 높이는 그리지 않는다
-const R = 228;
+const R = 228, rowStep = n => (n > 10 ? 16 : n > 8 ? 17 : n > 6 ? 19 : 22); // 정산 줄 간격
 const WIDE = {
   title: [[0, 190, 0, -32], [190, 392, R, -170], [392, 480, 0, -236]],
   calls: [[0, 68, 0, -8], [68, 190, 0, -8], [190, 314, R, -192], [314, 440, R, -197], [440, 480, 0, -238]],
@@ -13,7 +13,7 @@ const WIDE = {
   pickup: [[0, 110, 0, -10], [110, 300, 0, -60], [300, 480, R, -275]],
   door: [[0, 30, 115, -10], [30, 52, -36, 14], [52, 140, 115, -34], [400, 426, 263, -370], [426, 445, 263, -366]],
   talk: [[0, 250, 0, -26], [250, 480, R, -240]],
-  result: () => { const y = ((d, n) => 90 + n * (n > 8 ? 17 : n > 6 ? 19 : 22))(0, WIDE.rows); return [[0, 48, 0, -12], [48, 84, R, -46], [84, y - 4, 0, -46], [y - 4, 343, R, 42 - y], [343, 365, R, -211], [365, 392, R, -211], [392, 480, R, -206]]; },
+  result: () => { const y = 90 + WIDE.rows * rowStep(WIDE.rows); return [[0, 48, 0, -12], [48, 84, R, -46], [84, y - 4, 0, -46], [y - 4, 343, R, 42 - y], [343, 365, R, -211], [365, 392, R, -211], [392, 480, R, -206]]; },
   rows: 0, // 정산 줄 수
   daily: [[0, 146, 0, 0], [150, 440, 0, 0], [440, 480, 0, -240]],
   dayend: [[0, 245, 0, -20], [245, 340, R, -242], [340, 480, R, -244]],
@@ -104,7 +104,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
     legs: [], leg: 0, job: null, calls: [], made: 0, dry: 0, sp: null, tut: false, shift: { count: 0, total: 0 }, best: 0,
     food: 100, time: 0, ride: 0, fine: 0, crashes: 0, violations: 0, countdown: 0,
     pickup: null, door: null, result: null, cams: [], ch: null, last: null,
-    progress: loadProgress(null), name: '라이더', ranking: null, board: { tab: 'mine', rows: null, state: '', rank: 0, min: 5 }, note: '',
+    progress: loadProgress(null), name: '라이더', ranking: null, unsent: [], board: { tab: 'mine', rows: null, state: '', rank: 0, min: 5 }, note: '',
   };
   const P = () => d.progress;
   const look = () => world.paint(d.ch ? 0 : P().paint, BIKES[d.ch ? 0 : P().bike]);
@@ -251,7 +251,13 @@ export function createDelivery(THREE, font, rand, emit, world) {
     if (!done) { d.last = null; emit('result'); return; }
     const best = c.count ? endDaily(P(), c.day, c.min, c.total, c.log) : { today: false, all: false };
     d.last = Object.assign({ cutOff }, c, best); emit('deliver'); emit('result'); go('dayend');
-    if (d.ranking && c.first && c.total > 0) d.ranking.submit(d.name, c.total, c.count, c.day, c.min).then(() => {}, () => { d.note = '순위 전송 실패'; d.dirty = true; });
+    if (c.first && c.total > 0) { d.unsent.push([c.total, c.count, c.day, c.min]); send(); }
+  }
+  // 첫 판 기록 보내기. 인터넷이 끊겨 못 보낸 것은 두었다가 순위를 열 때 다시 보낸다(그날 안에만)
+  async function send() {
+    const list = d.unsent.filter(u => u[2] === kstDay(Date.now())); d.unsent = [];
+    if (!d.ranking) return;
+    for (const u of list) try { await d.ranking.submit(d.name, ...u); } catch (e) { d.unsent.push(u); if (d.mode === 'dayend') { d.note = '전송 실패. [순위]를 눌러요'; d.dirty = true; } }
   }
   /** 도전 중: 역대 최고 기록의 같은 시각과 견준 차이(원). 견줄 기록이 없으면 null */
   d.pace = () => { if (!d.ch) return null; const v = paceAt(P(), d.ch.min, d.ch.min * 60 - d.ch.left); return v === null ? null : d.ch.total - v; };
@@ -280,7 +286,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
     d.board.tab = 'online'; d.board.min = min || d.board.min; d.board.rows = null; d.dirty = true; rollDaily(P(), Date.now());
     if (!d.ranking) { d.board.state = 'off'; return; }
     d.board.state = 'loading'; const m = d.board.min;
-    d.ranking.top(kstDay(Date.now()), m, 6).then(rows => { if (d.board.min !== m) return; d.board.rows = rows; d.board.state = 'ok'; d.dirty = true; }, () => { d.board.state = 'fail'; d.dirty = true; });
+    send().then(() => d.ranking.top(kstDay(Date.now()), m, 6)).then(rows => { if (d.board.min !== m) return; d.board.rows = rows; d.board.state = 'ok'; d.dirty = true; }, () => { d.board.state = 'fail'; d.dirty = true; });
   }
   const open = mode => () => { rollDay(P(), Date.now()); rollDaily(P(), Date.now()); emit('click'); go(mode); };
   const back = () => { emit('click'); go('title'); };
@@ -621,7 +627,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
       const r = d.result;
       dark(); T('배달 완료', 111, 14, [255, 232, 90], 2, 1);
       T('★'.repeat(r.stars) + '☆'.repeat(5 - r.stars), 111, 50, [255, 196, 50], 2, 1);
-      const step = r.rows.length > 8 ? 17 : r.rows.length > 6 ? 19 : 22;
+      const step = rowStep(r.rows.length);
       r.rows.forEach((w, i) => {
         T(w[0], 16, 86 + i * step, [190, 196, 224]);
         T((w[1] < 0 ? '-' : i ? '+' : '') + won(Math.abs(w[1])), 206, 86 + i * step, w[1] < 0 ? [255, 130, 120] : [255, 255, 255], 1, 2);
@@ -631,7 +637,8 @@ export function createDelivery(THREE, font, rand, emit, world) {
       T('수입', 16, y + 6, [255, 255, 255]); T(won(r.sum), 206, y + 3, [255, 228, 84], 2, 2);
       T(`상태 ${r.food}%  온도 ${r.temp}%`, 16, y + 36, [150, 156, 190]);
       const msg = r.won.length ? [`${r.won[0][0]} +${num(r.won[0][1])}`, [130, 240, 170]] : r.loyal ? [`${r.store} 단골 ${r.loyal}단계!`, [255, 196, 50]] : r.record && d.shift.count > 1 ? ['최고 수입 갱신!', [255, 124, 192]] : null;
-      if (msg) T(msg[0], 111, y + 56, msg[1], 1, 1); if (r.won.length > 1) T(`그 밖에 ${r.won.length - 1}개 달성`, 111, y + 73, [130, 240, 170], 1, 1);
+      const tight = r.won.length > 1 && y + 73 > 326; // 자리가 모자라면 한 줄로 줄인다
+      if (tight) T(`목표·업적 ${r.won.length}개 달성`, 111, y + 56, msg[1], 1, 1); else if (msg) T(msg[0], 111, y + 56, msg[1], 1, 1); if (r.won.length > 1 && !tight) T(`그 밖에 ${r.won.length - 1}개 달성`, 111, y + 73, [130, 240, 170], 1, 1);
       if (d.ch) { const g = d.pace(); if (g !== null) T(`최고 기록보다 ${paceText(g)}`, 111, 346, g < 0 ? [255, 130, 120] : [130, 240, 170], 1, 1); T(`도전 ${d.ch.count}건 ${won(d.ch.total)}`, 111, 366, [255, 124, 192], 1, 1); } else { if (r.side && r.side.crew) T(`후배 +${num(r.side.crew)}${r.side.sale ? ` 가게 +${num(r.side.sale)}` : ''}`, 111, 344, [160, 232, 190], 1, 1); aim(364); }
       const two = d.wide; // 가로에서는 두 단추를 나란히
       button(two ? 8 : 31, 396, two ? 124 : 160, 38, '다음 콜 받기', ORANGE, newCalls);

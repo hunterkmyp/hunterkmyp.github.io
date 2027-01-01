@@ -67,6 +67,11 @@ export function createAudio(settings) {
       music = source(wantMusic, musicBus, 0); music.gain.gain.setTargetAtTime(1, t, 0.8); musicName = wantMusic;
     }
   }
+  /** 설정을 연 동안: 엔진·바람·빗소리만 멈추고 음악은 둔다 */
+  function hush() {
+    if (!ac) return; const t = ac.currentTime;
+    for (const g of [engine && engine.gain, rain && rain.gain, wind && wind.gain]) if (g) g.gain.setTargetAtTime(0, t, 0.08);
+  }
   function play(name, vol = 0.8, pan = 0) {
     if (!ac || !buffers[name]) return;
     let bus = sfxBus;
@@ -74,5 +79,5 @@ export function createAudio(settings) {
     source(name, bus, vol);
   }
   function suspend(on) { if (ac) { if (on) ac.suspend(); else ac.resume(); } }
-  return { start, frame, play, apply, suspend };
+  return { start, frame, hush, play, apply, suspend };
 }
