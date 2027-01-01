@@ -1,4 +1,3 @@
-// 온라인 순위를 켜려면 아래 null 대신 본인 Firebase 웹 앱 설정을 직접 넣으세요. (README의 '온라인 순위' 참고)
-// 이 값은 채팅에 붙여 넣지 말고 본인 PC에서 이 파일에만 적으면 됩니다.
-// window.MAKCALL_FIREBASE = { projectId: '프로젝트-ID', apiKey: '웹-API-키' };
-window.MAKCALL_FIREBASE = null;
+// 온라인 순위 설정. apiKey의 따옴표 안에 본인 Firebase 웹 앱의 apiKey 값을 직접 넣으면 켜집니다. 비어 있으면 꺼져 있습니다.
+// 값이 있는 곳: Firebase 콘솔 → 프로젝트 설정 → 일반 → 내 앱(웹). 채팅에는 붙여 넣지 마세요.
+window.MAKCALL_FIREBASE = { projectId: 'makcall-71dbb', apiKey: '' };
