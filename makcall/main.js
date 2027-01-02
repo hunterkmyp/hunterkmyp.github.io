@@ -43,6 +43,12 @@ async function boot() {
   D.setProgress(S.progress);
   D.name = S.name;
   D.ranking = createRanking(window.MAKCALL_FIREBASE, (url, opt) => fetch(url, opt), box);
+  // 못 보낸 도전 기록은 게임을 닫아도 남겨 두었다가 다음에 열 때 보낸다
+  const LATER = 'makcall.unsent.v1';
+  try { const a = JSON.parse(localStorage.getItem(LATER) || '[]'); if (Array.isArray(a)) D.unsent = a.filter(u => Array.isArray(u) && u.length === 4 && u.every(Number.isSafeInteger)).slice(-6); } catch (e) { /* 무시 */ }
+  D.keep = list => { try { if (list.length) localStorage.setItem(LATER, JSON.stringify(list.slice(-6))); else localStorage.removeItem(LATER); } catch (e) { /* 저장이 막히면 이번에만 */ } };
+  if (D.unsent.length) D.send();
+  addEventListener('online', () => { if (D.unsent.length) D.send(); });
   const nameBox = $('name'); nameBox.value = D.name;
   nameBox.addEventListener('input', () => { D.name = cleanName(nameBox.value); S.name = D.name; $('name-note').hidden = !rude(nameBox.value); save(); });
   const audio = createAudio(S);
@@ -153,7 +159,7 @@ async function boot() {
     if (hit('start')) { if (!$('intro').hidden) $('start').click(); else open_($('sheet').hidden); }
     else if (hit('a') && !$('intro').hidden) $('start').click();
     else if (hit('b') && !$('sheet').hidden) open_(false);
-    else if (menu) { for (const k of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) if (hit(k)) D.key(k); if (hit('a')) D.key('Enter'); if (hit('b')) D.back(); handleEvents(); }
+    else if (menu) { for (const k of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) if (hit(k)) D.key(k); if (hit('a') && performance.now() - D.since >= 300) D.key('Enter'); if (hit('b')) D.back(); handleEvents(); }
     else if (hit('horn')) audio.play('horn', 0.7);
     was = now;
   }
@@ -244,7 +250,7 @@ async function boot() {
       if (e.startsWith('near:')) { audio.play('near', 0.9, +e.slice(5) * 0.7); audio.play('combo', 0.4); }
       else if (e === 'crash') { audio.play('crash', 0.9); if (navigator.vibrate) try { navigator.vibrate(120); } catch (err) { /* 무시 */ } }
       else if (e === 'result') { S.progress = D.progress; save(); }
-      else if (e === 'share') shareDay(D.last, D.name).then(t => { if (D.mode === 'dayend') { D.note = t; D.dirty = true; } });
+      else if (e === 'share') shareDay(D.last, D.name).then(t => { if (t && D.mode === 'dayend') { D.note = t; D.dirty = true; } });
       else if (SFX[e]) audio.play(SFX[e], 0.7);
     }
     game.events.length = 0;

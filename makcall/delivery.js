@@ -104,7 +104,7 @@ export function createDelivery(THREE, font, rand, emit, world) {
     legs: [], leg: 0, job: null, calls: [], made: 0, dry: 0, sp: null, tut: false, shift: { count: 0, total: 0 }, best: 0,
     food: 100, time: 0, ride: 0, fine: 0, crashes: 0, violations: 0, countdown: 0,
     pickup: null, door: null, result: null, cams: [], ch: null, last: null,
-    progress: loadProgress(null), name: '라이더', ranking: null, unsent: [], since: 0, board: { tab: 'mine', rows: null, state: '', rank: 0, min: 5 }, note: '',
+    progress: loadProgress(null), name: '라이더', ranking: null, unsent: [], keep: () => {}, since: 0, board: { tab: 'mine', rows: null, state: '', rank: 0, min: 5 }, note: '',
   };
   const P = () => d.progress;
   const look = () => world.paint(d.ch ? 0 : P().paint, BIKES[d.ch ? 0 : P().bike]);
@@ -252,14 +252,19 @@ export function createDelivery(THREE, font, rand, emit, world) {
     if (!done) { d.last = null; emit('result'); return; }
     const best = c.count ? endDaily(P(), c.day, c.min, c.total, c.log) : { today: false, all: false };
     d.last = Object.assign({ cutOff }, c, best); emit('deliver'); emit('result'); go('dayend');
-    if (c.first && c.total > 0) { d.unsent.push([c.total, c.count, c.day, c.min]); send(); }
+    if (c.first && c.total > 0) { d.unsent.push([c.total, c.count, c.day, c.min]); d.keep(d.unsent); send(); }
   }
   // 첫 판 기록 보내기. 인터넷이 끊겨 못 보낸 것은 두었다가 순위를 열 때 다시 보낸다
-  async function send() {
-    const now = Date.now(), list = d.unsent.filter(u => u[2] === kstDay(now) || u[2] === kstDay(now - 14 * 60000)); d.unsent = []; // 자정 뒤 15분까지는 서버가 어제 기록을 받는다
-    if (!d.ranking) return;
-    for (const u of list) try { await d.ranking.submit(d.name, ...u); } catch (e) { d.unsent.push(u); if (d.mode === 'dayend') { d.note = '전송 실패. [순위]를 눌러요'; d.dirty = true; } }
+  // 보내기가 겹치지 않게 한 줄로 세우고, 서버가 받은 것만 지운다(그 전에 게임을 닫아도 남는다)
+  let sending = Promise.resolve();
+  const send = () => (sending = sending.then(flush).catch(() => {}));
+  async function flush() {
+    const now = Date.now(); d.unsent = d.unsent.filter(u => u[2] === kstDay(now) || u[2] === kstDay(now - 14 * 60000)); // 자정 뒤 15분까지는 서버가 어제 기록을 받는다
+    if (!d.ranking) d.unsent = [];
+    for (const u of d.unsent.slice()) try { await d.ranking.submit(d.name, ...u); d.unsent = d.unsent.filter(x => x !== u); } catch (e) { if (d.mode === 'dayend') { d.note = '전송 실패. [순위]를 눌러요'; d.dirty = true; } }
+    d.keep(d.unsent);
   }
+  d.send = send;
   /** 도전 중: 역대 최고 기록의 같은 시각과 견준 차이(원). 견줄 기록이 없으면 null */
   d.pace = () => { if (!d.ch) return null; const v = paceAt(P(), d.ch.min, d.ch.min * 60 - d.ch.left); return v === null ? null : d.ch.total - v; };
   const paceText = n => (n > 0 ? '+' : n < 0 ? '-' : '±') + num(Math.abs(n));

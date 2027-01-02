@@ -19,9 +19,14 @@ export function drawDay(r, name) {
   return c;
 }
 
+let busy = false; // 두 번 눌러도 그림은 한 번만
 /** 결과 안내 글을 돌려준다 */
 export async function shareDay(r, name) {
-  if (!r || !r.count) return '';
+  if (!r || !r.count || busy) return '';
+  busy = true;
+  try { return await make(r, name); } finally { setTimeout(() => { busy = false; }, 1000); }
+}
+async function make(r, name) {
   // 손가락을 뗀 뒤에야 공유 창을 열 수 있는 브라우저가 있어 잠깐 기다린다
   const up = navigator.userActivation && navigator.userActivation.isActive ? null : new Promise(ok => { addEventListener('pointerup', ok, { once: true }); setTimeout(ok, 700); });
   try {

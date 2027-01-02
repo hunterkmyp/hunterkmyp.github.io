@@ -42,7 +42,7 @@ export function createRanking(config, fetcher, store) {
     async submit(name, score, count, day, min) {
       score = Math.floor(score); count = Math.floor(count);
       if (!(count >= 1 && count <= 999 && score > 0 && score <= Math.min(1000000, count * MAX_PER_CALL))) return false;
-      if (Date.now() - last < 5000) throw new Error('잠시 뒤에 다시'); last = Date.now();
+      const wait = Math.max(0, last + 5000 - Date.now()); last = Date.now() + wait; if (wait) await new Promise(ok => setTimeout(ok, wait)); // 5초 간격: 버리지 말고 차례를 기다린다
       const me = await login(), url = `${root}/${COLLECTION}/${day}-${min}/s/${encodeURIComponent(me.uid)}`;
       const old = await call(`${url}?${key}`, 'GET', null, me.token);
       if (old) return false;
