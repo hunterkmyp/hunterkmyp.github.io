@@ -87,8 +87,10 @@ async function boot() {
     if (e.code === 'Escape') open_(true);
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
-  addEventListener('blur', release);
-  document.addEventListener('visibilitychange', () => { release(); audio.suspend(document.hidden); });
+  // 달리는 중에 다른 창이나 앱으로 가면 설정 창을 열어 멈춘다. 그대로 두면 혼자 달리다 사고가 난다
+  const away = () => { release(); if (running && !D.inMenu()) open_(true); };
+  addEventListener('blur', away);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) away(); else release(); audio.suspend(document.hidden); });
   // 화면 아무 곳이나 누르고 좌우로 끌면 조향(누른 위치가 가운데)
   canvas.addEventListener('pointerdown', e => {
     e.preventDefault();
@@ -184,7 +186,7 @@ async function boot() {
   const say = t => { $('backup-note').textContent = t; };
   $('export').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify({ game: 'makcall', version: 1, name: D.name, progress: D.progress }, null, 1)], { type: 'application/json' }), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = '막콜-저장-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say('파일로 내보냈어요.');
+    a.href = URL.createObjectURL(blob); a.download = '막콜-저장-' + new Date().toLocaleDateString('sv-SE') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say('파일로 내보냈어요.');
   });
   $('import').addEventListener('click', () => { if (D.mode !== 'title') return say('처음 화면에서 불러올 수 있어요.'); $('file').value = ''; $('file').click(); });
   let undo = null; // 처음 불러오기 직전의 내 저장
@@ -253,8 +255,8 @@ async function boot() {
     if (acc > 0.5) {
       awake();
       const fps = frames / acc; if (S.fps) $('fps').textContent = `${Math.round(fps)} FPS · ${QUALITY[S.quality].label} ${canvas.width}×${canvas.height}`;
-      // 3초 넘게 초당 40장이 안 되면 화질을 한 단계씩 낮춘다
-      slow = S.autoQ && running && !document.hidden && now > settle ? (fps < 40 ? slow + acc : Math.max(0, slow - acc)) : 0;
+      // 창이 뒤에 있을 때 느린 것은 세지 않는다. 3초 넘게 초당 40장이 안 되면 화질을 한 단계씩 낮춘다
+      slow = S.autoQ && running && !document.hidden && document.hasFocus() && now > settle ? (fps < 40 ? slow + acc : Math.max(0, slow - acc)) : 0;
       if (slow > 3) { slow = 0; settle = now + 3000; const i = QUALITY_ORDER.indexOf(S.quality); if (i > 0) S.quality = QUALITY_ORDER[i - 1]; else scale = Math.max(0.55, scale - 0.15); fit(); sync(); save(); }
       acc = 0; frames = 0;
     }
