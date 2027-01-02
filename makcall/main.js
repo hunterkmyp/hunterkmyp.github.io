@@ -46,7 +46,12 @@ async function boot() {
   const nameBox = $('name'); nameBox.value = D.name;
   nameBox.addEventListener('input', () => { D.name = cleanName(nameBox.value); S.name = D.name; $('name-note').hidden = !rude(nameBox.value); save(); });
   const audio = createAudio(S);
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 무시 */ } };
+  let wrote = null; try { wrote = localStorage.getItem(KEY); } catch (e) { /* 무시 */ }
+  const save = () => { const t = JSON.stringify(S); try { localStorage.setItem(KEY, t); wrote = t; } catch (e) { /* 무시 */ } };
+  // 다른 탭(또는 설치한 앱)에서 번 돈을 이 탭이 옛 기록으로 덮어쓰지 않게, 저장이 바뀌었으면 먼저 받아 온다
+  const pull = () => { try { const t = localStorage.getItem(KEY); if (!t || t === wrote) return; const p = JSON.parse(t).progress; if (!p || !Number.isFinite(p.wallet)) return; wrote = t; D.setProgress(p); S.progress = D.progress; } catch (e) { /* 무시 */ } };
+  addEventListener('storage', e => { if (e.key === KEY) pull(); }); addEventListener('focus', pull);
+  for (const t of ['pointerup', 'keydown']) addEventListener(t, () => audio.touched(), true);
 
   let scale = 1; // 자동 화질이 더 낮출 때 쓰는 배율
   function fit() {
@@ -90,7 +95,7 @@ async function boot() {
   // 달리는 중에 다른 창이나 앱으로 가면 설정 창을 열어 멈춘다. 그대로 두면 혼자 달리다 사고가 난다
   const away = () => { release(); if (running && !D.inMenu()) open_(true); };
   addEventListener('blur', away);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) away(); else release(); audio.suspend(document.hidden); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) away(); else { release(); pull(); } audio.suspend(document.hidden); });
   // 화면 아무 곳이나 누르고 좌우로 끌면 조향(누른 위치가 가운데)
   canvas.addEventListener('pointerdown', e => {
     e.preventDefault();
@@ -205,12 +210,13 @@ async function boot() {
     } catch (e) { say('막콜 저장 파일이 아니거나 망가졌어요. 지금 저장은 그대로예요.'); }
   });
   const fullscreen = on => { try { const el = document.documentElement; const p = on ? el.requestFullscreen && el.requestFullscreen({ navigationUI: 'hide' }) : document.exitFullscreen && document.exitFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 지원하지 않는 기기 */ } };
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   // 아이폰 브라우저는 웹 게임의 전체 화면을 지원하지 않아, 홈 화면에 추가하는 방법을 알려 준다
   $('ios').hidden = !(/iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone);
   $('full').hidden = !document.documentElement.requestFullscreen;
   $('full').addEventListener('click', () => fullscreen(!document.fullscreenElement));
 
-  $('start').addEventListener('click', () => { audio.start(); if (touch) fullscreen(true); $('intro').hidden = true; running = true; last = performance.now(); });
+  $('start').addEventListener('click', () => { audio.start(); if (touch && !apple) fullscreen(true); /* 아이패드는 전체 화면 요청이 소리를 끊을 수 있어 설정 단추로만 */ $('intro').hidden = true; running = true; last = performance.now(); });
   // 구역마다 쓰는 그래픽 준비를 시작 전에 끝내, 달리다가 처음 들어갈 때 멈칫하지 않게 한다
   for (const [at, w] of [[1500, null], [2500, 'rain'], [3700, 'snow'], [20, null]]) { game.setWeather(w); game.place(at); game.update(0, { steer: 0 }); game.draw(0.016); await new Promise(r => setTimeout(r, 0)); }
   $('start').disabled = false;
@@ -253,7 +259,7 @@ async function boot() {
     game.draw(dt);
     acc += real; frames++;
     if (acc > 0.5) {
-      awake();
+      awake(); audio.wake();
       const fps = frames / acc; if (S.fps) $('fps').textContent = `${Math.round(fps)} FPS · ${QUALITY[S.quality].label} ${canvas.width}×${canvas.height}`;
       // 창이 뒤에 있을 때 느린 것은 세지 않는다. 3초 넘게 초당 40장이 안 되면 화질을 한 단계씩 낮춘다
       slow = S.autoQ && running && !document.hidden && document.hasFocus() && now > settle ? (fps < 40 ? slow + acc : Math.max(0, slow - acc)) : 0;
