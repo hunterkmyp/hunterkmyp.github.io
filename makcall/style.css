@@ -1,6 +1,6 @@
 html,body{margin:0;height:100%;background:#05050a;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
   font:15px/1.5 system-ui,"Malgun Gothic",sans-serif;color:#eef0f8}
-body{display:flex;align-items:center;justify-content:center}
+body{box-sizing:border-box;padding:var(--t) var(--r) var(--b) var(--l);display:flex;align-items:center;justify-content:center}
 #screen{display:block;touch-action:none} #screen.chunky{image-rendering:pixelated}
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
 button:focus-visible{outline:2px solid #ffe85a;outline-offset:2px}
@@ -36,6 +36,7 @@ p{margin:8px 0} .dim{color:#aab0d0;font-size:13px}
 .big.alt{background:#343a66;font-size:15px} .big:disabled{opacity:.5}
 /* 폰 가로: 시작 안내를 두 칸으로 */
 @media (orientation:landscape) and (max-height:520px){ .card.start{width:min(720px,100%);display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center} .how{margin:0} }
+#nosave{color:#ffd479;font-size:13px}
 #error{color:#ff9a8a}
 #name{flex:1;min-width:0;box-sizing:border-box;font:inherit;color:inherit;background:#272b4c;border:1px solid #4a5080;border-radius:8px;padding:7px 10px;font-size:16px;-webkit-user-select:text;user-select:text}
 #backup-note:empty,#calm-note:empty{display:none}

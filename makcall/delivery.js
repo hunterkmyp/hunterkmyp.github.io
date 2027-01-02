@@ -104,14 +104,15 @@ export function createDelivery(THREE, font, rand, emit, world) {
     legs: [], leg: 0, job: null, calls: [], made: 0, dry: 0, sp: null, tut: false, shift: { count: 0, total: 0 }, best: 0,
     food: 100, time: 0, ride: 0, fine: 0, crashes: 0, violations: 0, countdown: 0,
     pickup: null, door: null, result: null, cams: [], ch: null, last: null,
-    progress: loadProgress(null), name: '라이더', ranking: null, unsent: [], board: { tab: 'mine', rows: null, state: '', rank: 0, min: 5 }, note: '',
+    progress: loadProgress(null), name: '라이더', ranking: null, unsent: [], since: 0, board: { tab: 'mine', rows: null, state: '', rank: 0, min: 5 }, note: '',
   };
   const P = () => d.progress;
   const look = () => world.paint(d.ch ? 0 : P().paint, BIKES[d.ch ? 0 : P().bike]);
   d.setProgress = raw => { d.progress = loadProgress(raw); d.best = d.progress.records[0]?.score || 0; d.dirty = true; d.shift = Object.assign({}, d.progress.shift); look(); };
   /** 지금 적용되는 효과. 오늘의 도전은 누구나 기본 오토바이 */
   d.perks = grip => perks(d.ch ? null : P(), grip);
-  const go = mode => { d.mode = mode; d.note = ''; d.focus = -1; d.dirty = true; };
+  const stamp = () => { d.since = performance.now(); }; // 화면이 바뀌거나 무엇을 산 때. 바로 이어 눌린 것은 잘못 누른 것으로 본다
+  const go = mode => { stamp(); d.mode = mode; d.note = ''; d.focus = -1; d.dirty = true; };
 
   // 오늘의 도전에서는 날짜로 정해진 순서대로 뽑아 모두 같은 콜을 받는다
   let dice = rand;
@@ -286,11 +287,11 @@ export function createDelivery(THREE, font, rand, emit, world) {
     d.board.tab = 'online'; d.board.min = min || d.board.min; d.board.rows = null; d.dirty = true; rollDaily(P(), Date.now());
     if (!d.ranking) { d.board.state = 'off'; return; }
     d.board.state = 'loading'; const m = d.board.min;
-    send().then(() => d.ranking.top(kstDay(Date.now()), m, 6)).then(rows => { if (d.board.min !== m) return; d.board.rows = rows; d.board.state = 'ok'; d.dirty = true; }, () => { d.board.state = 'fail'; d.dirty = true; });
+    send().then(() => d.ranking.top(kstDay(Date.now()), m, 6)).then(rows => { if (d.board.min !== m) return; d.board.rows = rows; d.board.state = 'ok'; d.dirty = true; }, () => { if (d.board.min !== m) return; d.board.state = 'fail'; d.dirty = true; });
   }
   const open = mode => () => { rollDay(P(), Date.now()); rollDaily(P(), Date.now()); emit('click'); go(mode); };
   const back = () => { emit('click'); go('title'); };
-  function gain(msg) { const w = checkBadges(P()); d.note = w.length ? w[0][0] + ' +' + num(w[0][1]) : msg; emit('bank'); emit('result'); d.dirty = true; }
+  function gain(msg) { stamp(); const w = checkBadges(P()); d.note = w.length ? w[0][0] + ' +' + num(w[0][1]) : msg; emit('bank'); emit('result'); d.dirty = true; }
   const poor = price => { d.note = `${num(price - P().wallet)}원 더 필요해요`; emit('click'); d.dirty = true; };
   function upgrade(key) {
     const price = priceOf(P(), key);

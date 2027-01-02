@@ -47,7 +47,8 @@ async function boot() {
   nameBox.addEventListener('input', () => { D.name = cleanName(nameBox.value); S.name = D.name; $('name-note').hidden = !rude(nameBox.value); save(); });
   const audio = createAudio(S);
   let wrote = null; try { wrote = localStorage.getItem(KEY); } catch (e) { /* 무시 */ }
-  const save = () => { const t = JSON.stringify(S); try { localStorage.setItem(KEY, t); wrote = t; } catch (e) { /* 무시 */ } };
+  const save = () => { const t = JSON.stringify(S); try { localStorage.setItem(KEY, t); wrote = t; $('nosave').hidden = true; } catch (e) { $('nosave').hidden = false; } };
+  try { localStorage.setItem(KEY + '.try', '1'); localStorage.removeItem(KEY + '.try'); } catch (e) { $('nosave').hidden = false; } // 시크릿 창이나 저장 공간 부족
   // 다른 탭(또는 설치한 앱)에서 번 돈을 이 탭이 옛 기록으로 덮어쓰지 않게, 저장이 바뀌었으면 먼저 받아 온다
   const pull = () => { try { const t = localStorage.getItem(KEY); if (!t || t === wrote) return; const p = JSON.parse(t).progress; if (!p || !Number.isFinite(p.wallet)) return; wrote = t; D.setProgress(p); S.progress = D.progress; } catch (e) { /* 무시 */ } };
   addEventListener('storage', e => { if (e.key === KEY) pull(); }); addEventListener('focus', pull);
@@ -55,15 +56,17 @@ async function boot() {
 
   let scale = 1; // 자동 화질이 더 낮출 때 쓰는 배율
   function fit() {
-    const q = QUALITY[S.quality], dpr = Math.min(window.devicePixelRatio || 1, 2), aspect = Math.min(Math.max(innerWidth / innerHeight, 0.42), 2.4);
-    const cssH = Math.min(innerHeight, innerWidth / aspect);
+    const q = QUALITY[S.quality], dpr = Math.min(window.devicePixelRatio || 1, 2), css = getComputedStyle(document.documentElement), edge = k => parseFloat(css.getPropertyValue(k)) || 0;
+    const top = edge('--t'), roomW = Math.max(200, innerWidth - edge('--l') - edge('--r')), roomH = Math.max(200, innerHeight - top - edge('--b')); // 노치와 둥근 모서리를 뺀 자리에만 그린다
+    const aspect = Math.min(Math.max(roomW / roomH, 0.42), 2.4);
+    const cssH = Math.min(roomH, roomW / aspect);
     const upright = aspect < 1, cap = q.height * (upright ? 1.4 : 1); // 세로 화면은 폭이 좁아 더 촘촘히 그려도 가볍다
     const H = Math.round(S.chunky ? 480 : Math.max(360, Math.min(cssH * dpr, cap) * scale)), W = Math.round(H * aspect);
     renderer.setPixelRatio(1); renderer.setSize(W, H, false);
     // 글자 한 칸의 화면 크기를 기기에 맞춘다(폰 가로 1.15, 세로 1.6, PC는 창 크기대로). 정수배가 되면 획이 고르다
     const want = upright ? Math.min(1.6, cssH * aspect / 230) : Math.min(1.8, Math.max(1.15, cssH / 480)), raw = want * H / cssH, whole = Math.max(1, Math.round(raw)), k = Math.abs(whole / raw - 1) < 0.25 ? whole : raw, vh = H / k;
     game.resize(Math.round(vh * aspect), Math.round(vh), k, cssH / vh);
-    document.body.classList.toggle('upright', upright); document.body.style.setProperty('--hud', Math.ceil(54 * cssH / vh + (innerHeight - cssH) / 2) + 'px'); // 위쪽 표시 칸 바로 아래
+    document.body.classList.toggle('upright', upright); document.body.style.setProperty('--hud', Math.ceil(54 * cssH / vh + (roomH - cssH) / 2 + top) + 'px'); // 위쪽 표시 칸 바로 아래
     game.setQuality(W, H);
     canvas.classList.toggle('chunky', S.chunky);
     canvas.style.width = Math.floor(cssH * aspect) + 'px'; canvas.style.height = Math.floor(cssH) + 'px';
@@ -85,7 +88,7 @@ async function boot() {
     if (e.target === nameBox) return;
     if (e.code === 'Enter' && !$('intro').hidden && e.target !== $('start')) return $('start').click(); // 준비 전이면 단추가 꺼져 있어 눌리지 않는다
     if (!running) return;
-    if (D.inMenu()) { if (!e.repeat) { if (e.code !== 'Escape') D.key(e.code); else if (!D.back()) open_(true); handleEvents(); } return; }
+    if (D.inMenu()) { if (!e.repeat) { if ((e.code === 'Enter' || e.code === 'Space') && soon(e)) return; if (e.code !== 'Escape') D.key(e.code); else if (!D.back()) open_(true); handleEvents(); } return; }
     keys[e.code] = true;
     if (e.code === 'Space' && !e.repeat) audio.play('horn', 0.7);
     if (e.code === 'KeyM' && !e.repeat) { S.music = !S.music; audio.apply(); sync(); save(); }
@@ -96,11 +99,13 @@ async function boot() {
   const away = () => { release(); if (running && !D.inMenu()) open_(true); };
   addEventListener('blur', away);
   document.addEventListener('visibilitychange', () => { if (document.hidden) away(); else { release(); pull(); } audio.suspend(document.hidden); });
+  // 빠르게 두 번 누르면 두 번째가 막 바뀐 화면의 단추를 누르거나 물건을 또 사게 되므로 0.3초 동안은 받지 않는다
+  const soon = e => e.timeStamp - D.since < 300; // 처리된 때가 아니라 누른 때로 잰다(느린 기기 대비)
   // 화면 아무 곳이나 누르고 좌우로 끌면 조향(누른 위치가 가운데)
   canvas.addEventListener('pointerdown', e => {
     e.preventDefault();
     if (D.inMenu()) { // 메뉴 화면: 화면 좌표를 내부 해상도 좌표로 바꿔 전달
-      if (!running) return;
+      if (!running || soon(e)) return;
       const r = canvas.getBoundingClientRect();
       game.tap((e.clientX - r.left) * view.w / r.width, (e.clientY - r.top) * view.h / r.height);
       handleEvents();
